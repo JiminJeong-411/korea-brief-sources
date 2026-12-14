@@ -35,6 +35,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 110
     env:
+      AI_DAILY_CALLS: ${{ vars.AI_DAILY_CALLS || '900' }}
+      AI_DAILY_FEN: ${{ vars.AI_DAILY_FEN || '1000' }}
       PIPELINE_WORKDIR: ${{ vars.PIPELINE_WORKDIR || '.' }}
       RUN_MODE: ${{ inputs.mode || 'ingest' }}
       ITEM_LIMIT: ${{ inputs.limit || vars.INGEST_LIMIT || '300' }}
@@ -108,7 +110,7 @@ jobs:
             node --import "$PIPELINE_RUNTIME/node_modules/tsx/dist/loader.mjs" scripts/run-pipeline.ts --limit="$ITEM_LIMIT" --skip-daily
           fi
       - name: Gradually reassess the recent backlog
-        if: ${{ !cancelled() && steps.preflight.outcome == 'success' && env.RUN_MODE == 'ingest' && env.BACKFILL_LIMIT != '0' }}
+        if: ${{ !cancelled() && env.KB_AI_PAUSED != '1' && steps.preflight.outcome == 'success' && env.RUN_MODE == 'ingest' && env.BACKFILL_LIMIT != '0' }}
         shell: bash
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -120,7 +122,7 @@ jobs:
           cd "$PIPELINE_PROJECT"
           node --import "$PIPELINE_RUNTIME/node_modules/tsx/dist/loader.mjs" scripts/run-pipeline.ts --reassess-existing --days=30 --limit="$BACKFILL_LIMIT"
       - name: Gradually cluster existing news
-        if: ${{ !cancelled() && steps.preflight.outcome == 'success' && env.RUN_MODE == 'ingest' }}
+        if: ${{ !cancelled() && env.KB_AI_PAUSED != '1' && steps.preflight.outcome == 'success' && env.RUN_MODE == 'ingest' }}
         shell: bash
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -132,7 +134,7 @@ jobs:
           cd "$PIPELINE_PROJECT"
           node --import "$PIPELINE_RUNTIME/node_modules/tsx/dist/loader.mjs" scripts/run-pipeline.ts --cluster-existing --days=30 --limit=60 --cluster-limit=120
       - name: Publish daily briefs from stored evidence
-        if: ${{ !cancelled() && steps.preflight.outcome == 'success' && env.RUN_MODE == 'ingest' }}
+        if: ${{ !cancelled() && env.KB_AI_PAUSED != '1' && steps.preflight.outcome == 'success' && env.RUN_MODE == 'ingest' }}
         shell: bash
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}

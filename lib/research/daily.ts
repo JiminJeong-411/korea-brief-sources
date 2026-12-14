@@ -12,7 +12,7 @@ export function dailyEvidence(rows:any[],day:string,now=Date.now()){
   if(isNewsRecord(row)){
    const a=readIntelligence(p.intelligence,(row.raw_title||'')+' '+(p.excerpt||''),{title:row.raw_title||''});
    if(!isImportant(a)||p.screening?.version===SELECTION_VERSION&&p.screening.eligible===false||!keepSportsNews(a!.category,row.raw_title||'',p.excerpt||'')||a!.category==='entertainment'&&lowValueEntertainment(row.raw_title||''))continue;
-   const date=p.published_at||row.created_at;if(!Number.isFinite(Date.parse(date))||Date.parse(date)>=end)continue;
+   const date=p.published_at||p.received_at||row.created_at;if(!Number.isFinite(Date.parse(date))||Date.parse(date)>=end)continue;
    news.push({id:row.id,url:row.raw_url,title:row.translated_title||row.raw_title,originalTitle:row.raw_title,excerpt:p.excerpt||'',summary:row.ai_summary||'',source:row.source_site,date,date_basis:p.published_at?'published':'ingested',category:a!.category,regions:p.regions||[],intelligence:a,event:readEvent(p.event),sources:[{url:row.raw_url,title:row.raw_title,source:row.source_site,published_at:p.published_at||null}]});
   }else if(p.content_type==='company_profile'){
    const c=p.company;

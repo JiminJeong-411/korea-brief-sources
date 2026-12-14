@@ -246,7 +246,7 @@ export async function GET(request: Request) {
       if (!keepSports(category, headline, evidenceText)){sportsExcluded++;continue;}
       const publication=r.published_at||primary?.published_at;
       const publishedAt=Number.isFinite(Date.parse(publication||''))?new Date(publication).toISOString():null;
-      const dateCandidate = publishedAt || r.created_at || '';
+      const dateCandidate = publishedAt || primary?.received_at || r.created_at || '';
       const date = Number.isFinite(Date.parse(dateCandidate)) ? new Date(dateCandidate).toISOString() : '';
       const mappedRegions = getValidRegionIds(r.region || primary?.regions, headline + ' ' + evidenceText);
       const numericScore = assessment.korea;
@@ -288,9 +288,14 @@ export async function GET(request: Request) {
     // 使用前端实际的六类ID和八区ID；先去重和执行体育规则，再筛选、统计。
     const days = Number(url.searchParams.get('days') || 0);
     formattedRecords.sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-    const windowRecords = [1,7,30].includes(days)
+    let windowRecords = [1,7,30].includes(days)
       ? formattedRecords.filter(r => Date.parse(r.date) >= Date.now() - days * 86400000 && Date.parse(r.date) <= Date.now() + 3600000)
       : formattedRecords;
+    // Opt-in display fallback only when the entire news feed is stale.
+    const latest=formattedRecords.find(r=>Date.parse(r.date)<=Date.now()+3600000)?.date||null;
+    const archive=!!latest&&days===7&&!windowRecords.length&&!qParam&&url.searchParams.get('archive')==='1'
+      &&['featured','stream','hot','research'].includes(modeParam);
+    if(archive)windowRecords=formattedRecords.filter(r=>Date.parse(r.date)<=Date.parse(latest)&&Date.parse(r.date)>Date.parse(latest)-7*86400000);
     const eventRecords=clusterPublicArticles(windowRecords);
     const regionCounts = Object.keys(REGION_RULES).map(id => ({id, count: eventRecords.filter(r => r.regions.includes(id)).length}));
     let finalRecords = eventRecords;
@@ -337,7 +342,7 @@ export async function GET(request: Request) {
       regions: regionCounts,
       total: finalRecords.length,
       page,page_size,total_pages,
-      history:{default_days:7,read_limit:2000,scope:'recent_records',display_window:days||'all_in_read_window'},
+      history:{archive,latest,default_days:7,read_limit:2000,scope:'recent_records',display_window:archive?'archive':days||'all_in_read_window'},
       hasMore:has_more,has_more
     };
     const {browse_items,...compatPayload}=payload as typeof payload & {browse_items?:any[]};

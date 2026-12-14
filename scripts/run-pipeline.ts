@@ -1,3 +1,5 @@
+import {AiBudget,setBudget} from '../lib/research/ai-budget';
+import {prepare,stage,finish} from './news-inbox';
 import {summarizeTrends,TREND_URL,TREND_VERSION} from '../lib/research/trends';
 import companies from '../lib/research/companies.json';
 import {buildCompanySnapshot,loadCorpCodes} from '../lib/research/company-collector';
@@ -170,7 +172,14 @@ export async function writeRecord(existing:any,values:Record<string,any>){
 export async function executePipeline(){
   const columns=await preflight();
   if(checkOnly){console.log('连接与表结构检查完成；未调用 AI，未写入或修改记录。');return;}
-  if(!process.env.DEEPSEEK_API_KEY)throw Error('未配置 DEEPSEEK_API_KEY');
+  if(process.env.GITHUB_ACTIONS==='true'&&process.env.KB_AI_PAUSED==='1'&&(backfill||dailyOnly||clusterOnly)){
+    console.log('本轮 AI 已暂停，下次再处理');return;
+  }
+  const query=async(q:string,args?:any[])=>{const result=await pool.query(q,args);return {rows:result.rows,rowCount:result.rowCount};};
+  await prepare(query);
+  const budget=new AiBudget(query);
+  setBudget(budget);
+  await budget.check(process.env.DEEPSEEK_API_KEY);
   const catalog=JSON.parse(fs.readFileSync(path.resolve(process.cwd(),'lib/research/feeds.json'),'utf8'));
   const all=Array.isArray(catalog)?catalog:catalog.feeds;
   if(!Array.isArray(all))throw Error('feeds.json 格式错误');
@@ -182,7 +191,7 @@ export async function executePipeline(){
   function asArticle(r:any):ClusterArticle|null{
     const sources=parseSources(r.cluster_urls),primary=sources.find(x=>cleanArticleUrl(x.url)===cleanArticleUrl(r.raw_url))||sources[0];
     if(!isNewsRecord(r))return null;
-    return {id:r.id,url:r.raw_url,title:r.translated_title||r.raw_title,originalTitle:r.raw_title,excerpt:primary?.excerpt||'',date:primary?.published_at||r.created_at||'',category:primary?.intelligence?.category||normalizeCategory(r.assigned_category),importance:Number(primary?.intelligence?.importance)||0,event:readEvent(primary?.event)};
+    return {id:r.id,url:r.raw_url,title:r.translated_title||r.raw_title,originalTitle:r.raw_title,excerpt:primary?.excerpt||'',date:primary?.published_at||primary?.received_at||r.created_at||'',category:primary?.intelligence?.category||normalizeCategory(r.assigned_category),importance:Number(primary?.intelligence?.importance)||0,event:readEvent(primary?.event)};
   }
   const keyOf=(url:string)=>url.replace(/^(https?:\/\/)(?:www\.)/i,'$1');
   for(const r of previous.rows as any[]){
@@ -225,12 +234,12 @@ export async function executePipeline(){
       const regions=getValidRegionIds(analysis.region,title+' '+excerpt);
       const names:Record<string,string>={'east-asia':'东亚','southeast-asia':'东南亚',europe:'欧洲','north-america':'北美','south-america':'南美',africa:'非洲',oceania:'大洋洲','middle-east':'中东'};
       let event=singleEvent(url,analysis.eventFacts);
-      const article:ClusterArticle={id:existing?.id||url,url,title:analysis.titleZh,originalTitle:title,excerpt,date:publishedAt||new Date().toISOString(),category,event};
+      const article:ClusterArticle={id:existing?.id||url,url,title:analysis.titleZh,originalTitle:title,excerpt,date:publishedAt||item.received||new Date().toISOString(),category,event};
       if(isImportant(analysis.intelligence)){
         try{event=await findMatchingEvent(article,[...eventRows.values()],clusterBudget);}catch(e){counts.cluster_failed++;console.warn(describeError(e,'事件聚合；新闻仍将保存，下轮重试'));}
       }else event.checked=true;
       if(event.anchorUrl!==singleEvent(url).anchorUrl)counts.events_linked++;
-      const primary={event,editorial_version:ENTERTAINMENT_VERSION,editorial_focus:feed.focus||'',source:feed.name||new URL(url).hostname,url,title,excerpt,published_at:publishedAt,regions,
+      const primary={event,editorial_version:ENTERTAINMENT_VERSION,editorial_focus:feed.focus||'',source:feed.name||new URL(url).hostname,url,title,excerpt,published_at:publishedAt,received_at:item.received||null,regions,
         analysis_version:VERSION,score_scale:10,content_type:'news',source_country:feed.country||'',intelligence:analysis.intelligence};
       const values:Record<string,any>={raw_title:title,translated_title:analysis.titleZh,raw_url:existing?.raw_url||url,
         source_site:feed.name||new URL(url).hostname,assigned_category:CATEGORY_LABELS[category],ai_score:analysis.score,
@@ -257,6 +266,7 @@ export async function executePipeline(){
     }).sort((a,b)=>Number(a.id)-Number(b.id)).slice(0,itemLimit);
     console.log(`历史事件聚合：${candidates.length} 条待处理；AI调用上限 ${clusterLimit}；保留每篇原文，不删库。`);
     for(const row of candidates){
+      if(budget.reason)break;
       if(clusterBudget.remaining<=0){console.log('事件聚合AI预算已用完；未处理记录留待下轮，不标记已完成。');break;}
       const article=asArticle(row)!;
       try{
@@ -276,7 +286,7 @@ export async function executePipeline(){
     const candidates=(rows.rows as any[]).filter(r=>{const s=parseSources(r.cluster_urls);return isNewsRecord(r)&&(reanalyze||!s.some(x=>x.analysis_version===VERSION)||needsEntertainmentReview(r));});
     console.log(`历史重评：最近 ${backfillDays} 天 ${candidates.length} 条待评估；本次最多 ${itemLimit} 条；不删除记录。`);
     for(const r of candidates){
-      if(analyzed>=itemLimit)break;
+      if(budget.reason||analyzed>=itemLimit)break;
       const s=parseSources(r.cluster_urls).find(x=>cleanArticleUrl(x.url)===cleanArticleUrl(r.raw_url))||parseSources(r.cluster_urls)[0];
       // Old AI summaries are not original evidence. A missing RSS excerpt stays missing.
       await processItem({title:r.raw_title,link:r.raw_url,contentSnippet:s?.excerpt||r.original_excerpt||'',isoDate:s?.published_at||r.created_at},{name:r.source_site,category:r.assigned_category,focus:s?.editorial_focus||(/The Korea Herald.*K-pop|Soompi.*音乐/i.test(r.source_site||'')?'kpop':'')},r);
@@ -300,10 +310,28 @@ export async function executePipeline(){
     // Major results first, then rotate through sources; a small budget cannot starve the last source.
     const queue=fairCandidateQueue(batches);
     console.log(`候选队列 ${queue.length} 条；本轮最多 ${itemLimit} 条 AI 评估；重大结果优先、其余轮询信源。`);
-    for(const {feed,item} of queue){if(analyzed>=itemLimit)break;await processItem(item,feed);}
+    const entries=queue.flatMap(({feed,item},position)=>{
+      const link=cleanArticleUrl(item.link),title=plainText(item.title);
+      if(!link||!title)return [];
+      const key=keyOf(link),existing=existingByUrl.get(key);
+      if(existing&&!reanalyze&&parseSources(existing.cluster_urls).some(s=>s.analysis_version===VERSION)&&!needsEntertainmentReview(existing))return [];
+      const k=createHash('sha256').update(key).digest('hex');
+      return [{k,position,feed:{name:feed.name,category:feed.category,country:feed.country,focus:feed.focus},
+        item:{link:String(item.link),title,isoDate:item.isoDate||item.pubDate||null,
+        contentSnippet:plainText(item.contentSnippet||item.summary||item.content||'').slice(0,5000)}}];
+    });
+    const pending=await stage(query,entries);
+    for(const row of pending){
+      if(budget.reason||analyzed>=itemLimit)break;
+      const failures=counts.failed_items;
+      await processItem({...row.item,received:row.received},row.feed);
+      const failed=counts.failed_items>failures;
+      if(!failed||!budget.reason)await finish(query,row.k,failed);
+    }
+    if(!queue.length){process.exitCode=1;console.warn('::warning::本轮没有 RSS 候选，请检查信源状态');}
   }
 
-  if(!backfill&&!clusterOnly&&!skipCommunity&&!companiesOnly&&!dailyOnly){
+  if(!budget.reason&&!backfill&&!clusterOnly&&!skipCommunity&&!companiesOnly&&!dailyOnly){
     const sources=JSON.parse(fs.readFileSync(path.resolve(process.cwd(),'lib/research/community-sources.json'),'utf8'));
     for(const source of sources.filter((s:any)=>s.enabled&&s.adapter!=='reference')){
       try{
@@ -327,7 +355,7 @@ export async function executePipeline(){
       }catch(e:any){if(e.code==='NOT_CONFIGURED'){counts.community_unconfigured++;console.log(e.message);}else{counts.failed_sources++;console.warn(describeError(e,`社区 ${source.name}`));}}
     }
   }
-  if(!backfill&&!clusterOnly&&!skipCommunity&&!companiesOnly&&!dailyOnly){
+  if(!budget.reason&&!backfill&&!clusterOnly&&!skipCommunity&&!companiesOnly&&!dailyOnly){
     try{
       const rows=(await db.execute(sql`SELECT * FROM public.english_hot_news ORDER BY id DESC LIMIT 5000`)).rows as any[];
       const existing=(await db.execute(sql`SELECT * FROM public.english_hot_news WHERE raw_url=${TREND_URL} LIMIT 1`)).rows[0] as any;
@@ -360,7 +388,7 @@ export async function executePipeline(){
     }
     if(!process.env.DART_API_KEY)console.log('公司财务未接入：管理员可在同一采集环境添加 DART_API_KEY；官网索引仍会尝试读取。');
   }
-  if(!backfill&&!clusterOnly&&!communityOnly&&!companiesOnly&&!skipDaily){
+  if(!budget.reason&&!backfill&&!clusterOnly&&!communityOnly&&!companiesOnly&&!skipDaily){
     const rows=(await db.execute(sql`SELECT * FROM public.english_hot_news ORDER BY id DESC LIMIT 5000`)).rows as any[];
     // The first scheduled run of a day can close yesterday; today's edition remains an as-of snapshot.
     for(const day of [koreaDay(Date.now()-86400000),koreaDay()]){
@@ -376,6 +404,15 @@ export async function executePipeline(){
         console.log(`日报 ${day}：${digest.coverage.events} 个已收录事件 / ${digest.sections.length} 节 / ${digest.complete?'窗口已结束':'截至本轮采样'} / ${digest.generation}`);
       }catch(e){counts.failed_items++;console.warn(describeError(e,'日报 '+day));}
     }
+  }
+  const usage=(await query("SELECT calls,micro FROM kb_private.ai_usage WHERE day=(now() AT TIME ZONE 'Asia/Seoul')::date")).rows[0];
+  const backlog=(await query('SELECT count(*) AS n FROM kb_private.inbox')).rows[0].n;
+  const summary='AI: '+(budget.reason||'正常')+' | 本进程调用 '+budget.calls+' | 今日累计 '+(usage?.calls||0)+' 次，预计 ¥'+(Number(usage?.micro||0)/1e6).toFixed(3)+' | 暂存待评 '+backlog+' | 新闻新增 '+counts.inserted+' / 更新 '+counts.updated;
+  console.log(summary);
+  if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'- '+summary+'\n');
+  if(budget.reason){
+    process.exitCode=1;
+    if(process.env.GITHUB_ENV)fs.appendFileSync(process.env.GITHUB_ENV,'KB_AI_PAUSED=1\n');
   }
   const clusterPending=[...eventRows.values()].filter(r=>r.importance>=60&&Date.parse(r.date)>=Date.now()-backfillDays*86400000&&(!r.event?.checked||r.event.version!==CLUSTER_VERSION)).length;
   console.log('实际处理结果：'+JSON.stringify({...counts,cluster_ai_calls:clusterLimit-clusterBudget.remaining,cluster_pending_in_read_window:clusterPending}));
