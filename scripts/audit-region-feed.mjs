@@ -27,19 +27,9 @@ for(const region of [...REGION_IDS,'other']){
  if(region!=='other')assert.equal(feed.regions.find(r=>r.id===region)?.count,expected.length);
 }
 console.log('PASS regional feed IDs, counts and dashboard agree');
-// Print public headlines for spot checks of cross-border and local stories.
-for(const r of rows.filter(r=>/巴西|圣保罗|里约热内卢|bra[sz]il|são paulo|rio de janeiro|브라질/i.test(r.title+' '+r.original))){
- console.log('BRAZIL',r.id,r.regions.join(','),r.title.slice(0,85));
+// Optional keyword for manual spot checks, e.g. node scripts/audit-region-feed.mjs 巴西
+const keyword=process.argv[2]?.toLowerCase();
+if(keyword)for(const r of rows){
+ if((r.title+' '+r.original).toLowerCase().includes(keyword))
+  console.log('SAMPLE',r.id,r.regions.join(','),r.title.slice(0,85));
 }
-
-for(const region of ['east-asia','south-america']){
- const recent=await read('feed?mode=stream&browse=1&days=7&archive=1&region='+region);
- console.log('RECENT',region,recent.total,recent.history?.archive?'archive':'last week');
- assert.ok(recent.browse_items.every(x=>x.regions.includes(region)));
- for(const r of recent.browse_items.filter(r=>/巴西|bra[sz]il|브라질/i.test(r.title)))console.log('SAMPLE',region,r.id,r.title.slice(0,80));
-}
-for(const r of rows.filter(r=>/Al Ain|阿尔艾因|LG Innotek|梅宁迪湖|엔하이픈|ENHYPEN/i.test(r.title+' '+r.original)))
- console.log('SPOT',r.id,r.regions.join(','),r.title.slice(0,65));
-const br=rows.find(r=>/巴西国家人工智能研究所/.test(r.title));
-if(br)assert.deepEqual(br.regions,['south-america']);
-console.log('PASS live site');

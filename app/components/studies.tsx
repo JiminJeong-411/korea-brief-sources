@@ -1,7 +1,8 @@
 'use client';
 import {useEffect,useState,type ReactNode} from 'react';
 import {studies,benchmarks} from '@/lib/research/studies';
-import {japanSales,change} from '@/lib/research/japan';
+import {japanMarkdown,revision} from '@/lib/research/japan-data';
+import {PaperData,PaperFigures} from './japan-paper';
 import {studyWindow,type Editions,type Update,type Source} from '@/lib/research/study-engine';
 import {koreaDay} from '@/lib/research/records';
 import reviewed from '@/lib/research/reviewed.json';
@@ -34,6 +35,7 @@ type Paper=typeof studies[number];
 type Edition={id:string;language:string;by:string;date:string;body:string;reviewed:boolean};
 const editions=(reviewed as Edition[]).filter(x=>x.reviewed===true&&x.by?.trim()&&/^20\d\d-\d\d-\d\d$/.test(x.date)&&x.body?.trim());
 function draft(s:Paper,en:boolean){
+ if(s.id==='japan')return japanMarkdown(en);
  const i=Number(en);
  return [s.title[i],s.lead[i],...s.sections.map(a=>'## '+a[i]+'\n'+a[2+i]),'## '+(en?'Sources':'来源'),...s.refs.map(([name,url],n)=>'['+(n+1)+'] '+name+' '+url)].join('\n\n');
 }
@@ -84,33 +86,6 @@ function Interpretation({edition,en}:{edition:Update;en:boolean}){
  </div>;
 }
 
-function JapanComparison({en,url}:{en:boolean;url:string}){
- const t=(z:string,e:string)=>en?e:z;
- const data=[
-  {name:t('日本收入','Japan'),values:japanSales.map(r=>(r.japan/1e6).toFixed(2)),growth:change.japan},
-  {name:t('合并收入','Group'),values:japanSales.map(r=>(r.total/1e6).toFixed(2)),growth:change.total}
- ];
- const exportSales=()=>download('SM-Japan-FY2024-25.csv',toCSV([
-  ['FY','Japan (KRW thousand)','Group (KRW thousand)','Japan / group (%)','Filing'],
-  ...japanSales.map(r=>[r.year,r.japan,r.total,r.share,url])
- ]),'text/csv');
- return <figure className="jp-comparison">
-  <figcaption className="kb-row"><strong>{t('SM 娱乐 · 日本与集团收入','SM Entertainment · Japan vs group')}</strong>
-   <button className="kb-btn kb-screen" onClick={exportSales}>{t('下载底稿','Source data')} ↓ CSV</button>
-  </figcaption>
-  <div className="jp-bars">
-   {data.map(row=><div key={row.name}><span>{row.name}</span><span><i style={{width:100*row.growth/Math.max(...data.map(x=>x.growth))+'%'}}/></span><b>+{fmt(row.growth)}%</b></div>)}
-  </div>
-  <table aria-label={t('收入与日本市场占比','Sales and the share from Japan')}>
-   <thead><tr><th scope="col">{t('十亿韩元','KRW bn')}</th>{japanSales.map(r=><th scope="col" key={r.year}>{r.year}</th>)}<th scope="col">{t('同比','YoY')}</th></tr></thead>
-   <tbody>{data.map(row=><tr key={row.name}><th scope="row">{row.name}</th>{row.values.map((v,n)=><td key={n}>{v}</td>)}<td>+{fmt(row.growth)}%</td></tr>)}
-    <tr><th scope="row">{t('日本占比','Share')}</th>{japanSales.map(r=><td key={r.year}>{fmt(r.share)}%</td>)}<td>{fmt(change.points)} pp</td></tr>
-   </tbody>
-  </table>
-  <small>{t('条形长度表示收入同比增速。pp 为百分点。按原始千韩元计算。','Bars show year-on-year growth. pp = percentage points. Computed before rounding.')} <a href={url} target="_blank" rel="noreferrer">KRX [9] ↗</a></small>
- </figure>;
-}
-
 function ArticleBody({s,en}:{s:Paper;en:boolean}){
  const i=Number(en);
  function cite(text:string){
@@ -121,13 +96,16 @@ function ArticleBody({s,en}:{s:Paper;en:boolean}){
   });
  }
  return <>
-  {s.sections.map((a,n)=><section key={a[0]}>
+  {s.id==='japan'&&<PaperData en={en}/>}
+  {s.sections.map((a,n)=><section key={a[0]} id={s.id==='japan'?'jp-'+n:undefined}>
    <h2>{a[i]}</h2>
-   {s.id==='japan'&&n===5&&<JapanComparison en={en} url={s.refs[8][1]}/>}
+   {s.id==='japan'&&n>0&&<a className="jp-up kb-screen" href="#jp-top">{en?'Contents':'目录'} ↑</a>}
    {a[2+i].split('\n\n').map((p,k)=><p key={k}>{cite(p)}</p>)}
+   {s.id==='japan'&&<PaperFigures en={en} section={n}/>}
    {s.id==='resilience'&&n===1&&<Geography en={en}/>}
   </section>)}
-  <h2>{en?'References':'出处与复核'}</h2>
+  <h2 id="jp-refs">{en?'References':'出处与复核'}</h2>
+  {s.id==='japan'&&<p className="kb-note">{en?'[1]–[36] Documents and statistics · [37]–[47] Academic literature.':'[1]–[36] 公司文件、行业统计及报道 · [37]–[47] 学术文献。'}</p>}
   {s.refs.map(([name,url],n)=><p className="study-ref" key={url}><a href={url} target="_blank" rel="noreferrer">[{n+1}] {name} ↗</a></p>)}
  </>;
 }
@@ -143,7 +121,7 @@ export function Studies({en,params,firms,records,notice,history,ready,failed}:{e
  const unavailable=failed?<p role="alert">{t('暂时无法读取历史解读。','Past editions are temporarily unavailable.')}</p>:null;
  if(!s)return <>
  <div className="kb-row"><h2>{t('研究追踪','Research monitor')}</h2><a href={link('briefs',en)}>{t('单条新闻的 AI 影响简报','AI impact briefs')} →</a></div>
- <p className="kb-note">{t('按近 90 天可见事件和可比财报自动计算。材料发生变化才生成新解读，各期保留引用。','Computed from observed events in the past 90 days and comparable filings. New interpretations are generated only when the evidence changes.')}</p>
+ <p className="kb-note">{t('日本专题为独立研究工作稿。动态跟踪按近 90 天可见事件和可比财报自动计算。材料发生变化才生成新解读，各期保留引用。','The Japan working paper is a fixed edition. Monitoring is computed from observed events in the past 90 days and comparable filings. New interpretations are generated only when the evidence changes.')}</p>
  {unavailable}
  <div className="kb-grid study-list">{[...studies].sort((a,b)=>Number(b.id==='japan')-Number(a.id==='japan')).map((a,n)=>{
  const current=studyWindow(a,records,firms),issue=history[a.id]?.[0];
@@ -151,7 +129,7 @@ export function Studies({en,params,firms,records,notice,history,ready,failed}:{e
  <small>0{n+1} / {a.id==='japan'?feature:badge}{a.id!=='japan'&&issue?' · '+koreaDay(Date.parse(issue.at)):''}</small>
  <h2><a href={link('research',en,{study:a.id})}>{a.title[i]} ↗</a></h2>
  <p>{a.id!=='japan'&&ready&&(current.hits.length||a.id==='resilience')?current.result[i]:a.lead[i]}</p>
- <div className="kb-row"><small>{a.id==='japan'?a.refs.length+t(' 份原始资料 · 财务底稿',' primary sources · Financial data'):ready?current.hits.length+' '+t('个事件','events')+' · '+current.filings.length+' '+t('份财报','filings'):t('正在核对资料','Matching sources')}</small>
+ <div className="kb-row"><small>{a.id==='japan'?a.refs.length+t(' 条参考资料 · 8 张图 · 中英双语',' references · 8 figures · Bilingual'):ready?current.hits.length+' '+t('个事件','events')+' · '+current.filings.length+' '+t('份财报','filings'):t('正在核对资料','Matching sources')}</small>
  <a href={link('research',en,{study:a.id})}>{t('阅读专题','Read study')} →</a></div>
  </article>;
  })}</div>{notice}</>;
@@ -166,14 +144,14 @@ export function Studies({en,params,firms,records,notice,history,ready,failed}:{e
  const file='KoreaBrief-'+s.id+'-'+end;
  return <><div className="kb-pills kb-screen"><a href={link('research',en)}>← {t('所有专题','All studies')}</a>
  <button onClick={()=>window.print()}>{t('打印 / 保存 PDF','Print / PDF')}</button>
- <button disabled={!ready} onClick={()=>download(file+'.md',draft(s,en)+'\n\n## '+t('自动跟踪','Automated findings')+'\n\n'+note,'text/markdown')}>Markdown ↓</button>
- <button disabled={!ready||!sources.length} onClick={()=>download(file+'.csv',toCSV([['Ref','KST / Filing date','Source','Title','Evidence',...design.axes.map(x=>x[1]),'URL'],...sources.map(x=>[x.id,x.date,x.publisher,x.title[i],x.quote,...design.axes.map((_,k)=>x.group.length?Number(x.group.includes(k)):'—'),x.url])]),'text/csv')}>{t('证据','Evidence')} CSV ↓</button>
+ {s.id==='japan'?<button onClick={()=>download('KoreaBrief-Japan-'+revision+'-'+lang+'.md',draft(s,en),'text/markdown')}>{t('论文','Paper')} Markdown ↓</button>:<button disabled={!ready} onClick={()=>download(file+'.md',draft(s,en)+'\n\n## '+t('自动跟踪','Automated findings')+'\n\n'+note,'text/markdown')}>Markdown ↓</button>}
+ <button disabled={!ready||!sources.length} onClick={()=>download(file+'.csv',toCSV([['Ref','KST / Filing date','Source','Title','Evidence',...design.axes.map(x=>x[1]),'URL'],...sources.map(x=>[x.id,x.date,x.publisher,x.title[i],x.quote,...design.axes.map((_,k)=>x.group.length?Number(x.group.includes(k)):'—'),x.url])]),'text/csv')}>{s.id==='japan'?t('近期跟踪','Live monitor'):t('证据','Evidence')} CSV ↓</button>
  <button onClick={async()=>{try{await navigator.clipboard.writeText(location.href);copy(t('已复制','Copied'));}catch{copy(location.href);}}}>{copied||t('复制链接','Copy link')}</button>
  <a href={link('data',en,{sector:s.sector})}>{t('行业看板','Dashboard')}</a></div>
- <article className="kb-paper"><small>KOREA BRIEF / {s.id==='japan'?feature+' · 2026-12-15 · '+t('AI 辅助撰写','AI-assisted'):badge}</small>
+ <article className="kb-paper"><small>KOREA BRIEF / {s.id==='japan'?feature+' · '+revision+' · '+t('AI 辅助研究工作稿 · 未经同行评审','AI-assisted working paper · Not peer reviewed'):badge}</small>
  <h1>{s.title[i]}</h1>
  <p className="kb-lead">{s.lead[i]}</p>
- {s.id==='japan'&&<><ArticleBody s={s} en={en}/><div className="study-background"><small>{t('附录 · 自动跟踪','Appendix · Live monitor')}</small></div></>}
+ {s.id==='japan'&&<><ArticleBody s={s} en={en}/><div id="jp-monitor" className="study-background"><small>{t('附录 · 自动跟踪','Appendix · Live monitor')}</small></div></>}
  {ready&&<section className="study-focus">
  <small>{start} — {end} KST · {t('事件观察窗口','Event window')}</small>
  <h2>{s.id==='japan'?t('近期市场动态','Recent market activity'):t('本期发现','Findings')}</h2><p>{result[i]}</p>

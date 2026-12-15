@@ -71,12 +71,28 @@
 .kb .study-ref{font-size:13px;line-height:1.65;margin:8px 0}
 .kb-paper sup{font-size:.7em;vertical-align:super;line-height:0;margin-inline:2px}
 .kb-paper sup a{text-decoration:none}
-.jp-comparison{margin:20px 0 24px;padding:6px 0 14px;border-block:1px solid #aaa;break-inside:avoid}
-.jp-comparison .kb-row{font-size:15px}
-.jp-comparison .kb-btn{font-size:12px;padding:5px 10px}
-.jp-comparison table{margin:18px 0 8px}
-.jp-bars>div{display:grid;grid-template-columns:5em 1fr 4em;gap:10px;align-items:center;font-size:13px;font-variant-numeric:tabular-nums;margin:6px 0}
-.jp-bars i{display:block;height:12px;background:#222;print-color-adjust:exact}
-.jp-bars>div+div i{background:#999}
-.jp-bars b{text-align:right}
-@media(max-width:580px){.kb .jp-comparison table{font-size:12px;white-space:normal}.jp-comparison td,.jp-comparison th{padding:8px 2px}.jp-comparison td{white-space:nowrap}}
+.kb [id^=jp-]{scroll-margin-top:80px}
+.jp-tools{border-bottom:1px solid #ddd;padding:0 0 20px;margin:22px 0;font-size:14px}
+.jp-tools nav,.jp-files{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 22px;margin-top:18px}
+.kb .jp-tools nav a{text-decoration:none;padding:4px 0;border-top:1px solid #eee;line-height:1.6;font-size:13px}
+.kb .jp-tools nav a:hover{text-decoration:underline}
+.jp-meta,.jp-foot,.jp-key,.jp-key span{display:flex;align-items:center;gap:10px}
+.jp-meta,.jp-foot{justify-content:space-between}
+.jp-tools button,.jp-foot button{border:1px solid #ccc;background:white;padding:4px 10px;color:#222;border-radius:6px;font-size:12px;white-space:nowrap}
+.jp-tools button:hover,.jp-foot button:hover{border-color:#222}
+.kb .jp-up{float:right;font-size:12px;margin:0 0 4px 12px;color:#555}
+.kb .jp-chart{padding:16px 0;border-top:2px solid #333;border-bottom:1px solid #ccc;margin:26px 0;break-inside:avoid}
+.jp-chart strong{display:block;line-height:1.6}
+.jp-key{font-size:12px;flex-wrap:wrap;gap:6px 22px;color:#444;margin:6px 0}
+.jp-key i{width:16px;height:8px}
+.jp-plot{margin:14px 0;font-size:13px;line-height:1.35;font-variant-numeric:tabular-nums}
+.jp-plot>div{display:grid;grid-template-columns:minmax(98px,24%) 1fr;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid #eee}
+.jp-plot>div>div>div{display:flex;align-items:center;gap:6px}
+.jp-plot b{font-size:12px;font-weight:500;text-align:right;width:52px}
+.jp-track{display:block;flex:1;background:#f5f5f5}
+.jp-track i{display:block;height:9px}
+.jp-ink-0{background:#222}
+.jp-ink-1{background:repeating-linear-gradient(135deg,#777,#777 2px,#ccc 2px,#ccc 4px)}
+.kb .study-ref{overflow-wrap:anywhere;break-inside:avoid}
+@media(max-width:580px){.jp-tools nav{grid-template-columns:1fr}.jp-plot{font-size:11px}.jp-plot>div{gap:6px}.jp-tools button{white-space:normal}.jp-foot{align-items:start}.jp-plot b{font-size:11px;width:45px}}
+@media print{.jp-chart{-webkit-print-color-adjust:exact;print-color-adjust:exact}.jp-plot>div{padding:2px 0}.jp-chart .sr-only{display:none}}
