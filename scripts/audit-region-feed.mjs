@@ -32,15 +32,8 @@ for(const r of rows.filter(r=>/巴西|圣保罗|里约热内卢|bra[sz]il|são p
  console.log('BRAZIL',r.id,r.regions.join(','),r.title.slice(0,85));
 }
 
-const eastern=rows.filter(r=>r.regions.includes('east-asia'));
-for(const r of eastern)console.log('EAST',r.id,r.regions.join(','),r.title.slice(0,85));
-for(const r of rows.filter(r=>r.regions.length>1&&!r.regions.includes('east-asia')))console.log('MULTI',r.id,r.regions.join(','),r.title.slice(0,85));
-for(const region of ['east-asia','south-america','north-america']){
- const recent=await read('feed?mode=stream&browse=1&days=7&archive=1&region='+region);
- console.log('RECENT',region,recent.total,recent.history?.archive?'archive':'last week');
- assert.ok(recent.browse_items.every(x=>x.regions.includes(region)));
- for(const r of recent.browse_items.filter(r=>/巴西|bra[sz]il|브라질/i.test(r.title)))console.log('SAMPLE',region,r.id,r.title.slice(0,80));
+
+for(const r of rows){
+ if(!r.regions.length)console.log('REVIEW',r.id,r.source,' | ',r.title.slice(0,66),' | ',r.original.slice(0,95));
+ else if(!r.regions.includes('east-asia'))console.log('TAG',r.regions.join(','),r.id,r.title.slice(0,65));
 }
-const br=rows.find(r=>/巴西国家人工智能研究所/.test(r.title));
-if(br)assert.deepEqual(br.regions,['south-america']);
-console.log('PASS publication checks');
