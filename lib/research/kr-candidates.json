@@ -1,0 +1,18 @@
+{
+  "bok": "https://www.bok.or.kr/portal/bbs/B0000552/news.rss?menuNo=200690",
+  "fsc": "https://www.fsc.go.kr/about/fsc_bbs_rss/?fid=0111",
+  "mcst": "https://www.mcst.go.kr/common/rss/press.jsp",
+  "donga-world": "https://rss.donga.com/international.xml",
+  "donga-science": "https://rss.donga.com/science.xml",
+  "donga-culture": "https://rss.donga.com/culture.xml",
+  "donga-national": "https://rss.donga.com/national.xml",
+  "newsis-industry": "https://www.newsis.com/RSS/industry.xml",
+  "newsis-ent": "https://www.newsis.com/RSS/entertain.xml",
+  "newsis-it": "https://www.newsis.com/RSS/health.xml",
+  "hani": "https://www.hani.co.kr/rss/",
+  "herald-national": "https://www.koreaherald.com/rss/kh_National",
+  "yna-industry": "https://www.yna.co.kr/rss/industry.xml",
+  "yna-society": "https://www.yna.co.kr/rss/society.xml",
+  "donga-show": "https://rss.donga.com/show.xml",
+  "fn": "https://www.fnnews.com/rss/r20/fn_realnews_all.xml"
+}
