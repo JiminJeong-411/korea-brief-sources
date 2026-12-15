@@ -1,5 +1,6 @@
 // Extend the existing JSON envelope; no database migration or new connection.
 export const COMPANY_VERSION='company-20261028-v1';
+export const STUDY_URL='https://korea-brief.local/research/editions';
 export const DAILY_VERSION='daily-20261028-v1';
 export const companyURL=(stock:string)=>`https://korea-brief.local/company/${stock}`;
 export const dailyURL=(day:string)=>`https://korea-brief.local/daily/${day}`;

@@ -1,6 +1,8 @@
 'use client';
 import {useEffect,useState,type ReactNode} from 'react';
 import {studies,benchmarks} from '@/lib/research/studies';
+import {studyWindow,type Editions,type Update,type Source} from '@/lib/research/study-engine';
+import {koreaDay} from '@/lib/research/records';
 import reviewed from '@/lib/research/reviewed.json';
 import {comparison,download,link,toCSV,type Signal} from '@/lib/research/observatory';
 
@@ -63,43 +65,82 @@ function Notebook({s,en,evidence}:{s:Paper;en:boolean;evidence:string}){
  </details></div>;
 }
 
-export function Studies({en,params,firms,records,notice}:{en:boolean;params:string;firms:any[];records:Signal[];notice:ReactNode}){
+
+function Sources({sources,en}:{sources:Source[];en:boolean}){
+ return <>{sources.map(x=><div key={x.id} className="kb-line">
+  <span>{x.id} · {x.publisher} · {x.date}</span>
+  <a target="_blank" rel="noreferrer" href={x.url}>{x.title[Number(en)]} ↗</a>
+ </div>)}</>;
+}
+function Interpretation({edition,en}:{edition:Update;en:boolean}){
+ const i=Number(en);
+ return <div className="study-reading">
+  <small>AI · {edition.model} / {koreaDay(Date.parse(edition.at))} KST</small>
+  <p>{edition.reading[i]}</p>
+  <p><strong>{en?'Alternative interpretation: ':'另一种解释：'}</strong>{edition.alternative[i]}</p>
+  <p><strong>{en?'Indicator to watch: ':'验证指标：'}</strong>{edition.watch[i]}</p>
+  <details><summary>{en?'Evidence for this edition':'本期引用依据'} · {edition.sources.length}</summary><Sources sources={edition.sources} en={en}/></details>
+ </div>;
+}
+
+export function Studies({en,params,firms,records,notice,history,ready,failed}:{en:boolean;params:string;firms:any[];records:Signal[];notice:ReactNode;history:Editions;ready:boolean;failed:boolean}){
  const t=(z:string,e:string)=>en?e:z;
  const query=new URLSearchParams(params),s=studies.find(a=>a.id===query.get('study'));
  const lang=en?'en':'zh',i=Number(en);
- const [market,filter]=useState(''),[copied,copy]=useState('');
+ const [copied,copy]=useState('');
  const edition=(a:Paper)=>editions.find(e=>e.id===a.id&&e.language===lang);
- const badge=(a:Paper)=>edition(a)?t('作者研究 · 已审核','Author research · reviewed'):t('AI 辅助草稿 · 待作者审核','AI-assisted draft · awaiting review');
+ const badge=t('自动跟踪 · AI 辅助','Automated · AI-assisted');
+ const unavailable=failed?<p role="alert">{t('暂时无法读取历史解读。','Past editions are temporarily unavailable.')}</p>:null;
  if(!s)return <>
- <div className="kb-row"><h2>{t('专题工作稿','Working papers')}</h2><a href={link('briefs',en)}>{t('单条新闻的 AI 影响简报','AI impact briefs')} →</a></div>
- {studies.map((a,n)=><article key={a.id} className="kb-box">
- <small>{String(n+1).padStart(2,'0')} / {n<2?'WORKING PAPER':'RESEARCH NOTE'} · {badge(a)}</small>
- <h2><a href={link('research',en,{study:a.id})}>{a.title[i]} ↗</a></h2><p>{a.lead[i]}</p>
- <div className="kb-row"><small>{a.refs.length} {t('条参考资料','references')}</small><a href={link('industry',en,{sector:a.sector})}>{t('查看行业','Sector')} →</a></div>
- </article>)}</>;
- const published=edition(s);
- const related=records.filter(x=>x.mentions.some(id=>s.firms.includes(id))&&(!market||[x.title,x.terms,x.titleEn].join(' ').toLowerCase().includes(market.toLowerCase()))).slice(0,10);
- const filings=firms.filter(c=>s.firms.includes(c.id)).flatMap(c=>(c.profile?.financials||[]).slice(0,2).map((f:any)=>comparison(c,f.period,f.scope)));
- const lines=[...related.map(x=>x.date.slice(0,10)+' · '+(en?x.titleEn:x.title)+' · '+x.source+' '+x.url),
- ...filings.map(f=>[f.company,f.period,f.scope,'KRW',t('营收','Sales'),f.revenue??'—',t('营业利润','Op profit'),f.profit??'—',f.url].join(' '))];
- const evidence=lines.join('\n');
+ <div className="kb-row"><h2>{t('研究追踪','Research monitor')}</h2><a href={link('briefs',en)}>{t('单条新闻的 AI 影响简报','AI impact briefs')} →</a></div>
+ <p className="kb-note">{t('按近 90 天可见事件和可比财报自动计算。材料发生变化才生成新解读，各期保留引用。','Computed from observed events in the past 90 days and comparable filings. New interpretations are generated only when the evidence changes.')}</p>
+ {unavailable}
+ <div className="kb-grid study-list">{studies.map((a,n)=>{
+ const current=studyWindow(a,records,firms),issue=history[a.id]?.[0];
+ return <article key={a.id} className="kb-box">
+ <small>0{n+1} / {badge}{issue?' · '+koreaDay(Date.parse(issue.at)):''}</small>
+ <h2><a href={link('research',en,{study:a.id})}>{a.title[i]} ↗</a></h2>
+ <p>{ready&&(current.hits.length||a.id==='resilience')?current.result[i]:a.lead[i]}</p>
+ <div className="kb-row"><small>{ready?current.hits.length+' '+t('个事件','events')+' · '+current.filings.length+' '+t('份财报','filings'):t('正在核对资料','Matching sources')}</small>
+ <a href={link('research',en,{study:a.id})}>{t('阅读专题','Read study')} →</a></div>
+ </article>;
+ })}</div>{notice}</>;
+ const published=edition(s),[issue,...older]=history[s.id]||[];
+ const {start,end,result,hits,design,counts,filings,period}=studyWindow(s,records,firms);
+ const sources=[...hits,...filings];
+ const labels=design.axes.map((a,n)=>a[i]+': '+counts[n]).join(' · ');
+ const line=(x:Source)=>[x.id,x.date,x.publisher,x.title[i],x.url].join(' ');
+ const note=[badge,start+' — '+end+' KST',labels,result[i],design.limit[i],design.next[i],
+  ...(issue?['AI · '+issue.model+' · '+issue.at,issue.reading[i],issue.alternative[i],issue.watch[i],...issue.sources.map(line)]:[]),
+  ...sources.map(line)].join('\n\n');
+ const file='KoreaBrief-'+s.id+'-'+end;
  return <><div className="kb-pills kb-screen"><a href={link('research',en)}>← {t('所有专题','All studies')}</a>
  <button onClick={()=>window.print()}>{t('打印 / 保存 PDF','Print / PDF')}</button>
+ <button disabled={!ready} onClick={()=>download(file+'.md',draft(s,en)+'\n\n## '+t('自动跟踪','Automated findings')+'\n\n'+note,'text/markdown')}>Markdown ↓</button>
+ <button disabled={!ready||!sources.length} onClick={()=>download(file+'.csv',toCSV([['Ref','KST / Filing date','Source','Title','Evidence',...design.axes.map(x=>x[1]),'URL'],...sources.map(x=>[x.id,x.date,x.publisher,x.title[i],x.quote,...design.axes.map((_,k)=>x.group.length?Number(x.group.includes(k)):'—'),x.url])]),'text/csv')}>{t('证据','Evidence')} CSV ↓</button>
  <button onClick={async()=>{try{await navigator.clipboard.writeText(location.href);copy(t('已复制','Copied'));}catch{copy(location.href);}}}>{copied||t('复制链接','Copy link')}</button>
- <a href={link('data',en,{sector:s.sector})}>{t('查看数据','Explore data')}</a></div>
- <article className="kb-paper"><small>KOREA BRIEF / {badge(s)}</small>
+ <a href={link('data',en,{sector:s.sector})}>{t('行业看板','Dashboard')}</a></div>
+ <article className="kb-paper"><small>KOREA BRIEF / {badge}</small>
  <h1>{s.title[i]}</h1>
- {published?<><p>{published.by} · {published.date}</p><p style={{whiteSpace:'pre-wrap'}}>{published.body}</p></>:<>
  <p className="kb-lead">{s.lead[i]}</p>
+ {ready&&<section className="study-focus">
+ <small>{start} — {end} KST · {t('事件观察窗口','Event window')}</small>
+ <h2>{t('本期发现','Findings')}</h2><p>{result[i]}</p>
+ <div className="study-metrics">{[...design.axes.map(a=>a[i]),t('合并财报','CFS filings')].map((name,k)=><div key={k}><small>{name}</small><strong>{counts[k]??filings.length}</strong></div>)}</div>
+ <p><strong>{t('解释边界：','Limit: ')}</strong>{design.limit[i]}</p>
+ <p><strong>{t('下一个验证点：','Next test: ')}</strong>{design.next[i]}</p>
+ <details><summary>{t('匹配事件与财报','Evidence ledger')} · {hits.length} + {filings.length} {period&&' / '+period}</summary>
+ <p className="kb-note">{t('在已收录事件中按企业、主题和市场关键词匹配，多组可以重叠。以最新可比合并报表作背景，若没有同期间对照则仅列单份。','Matches use firm, topic and market terms. Groups may overlap. Latest comparable consolidated filings provide context, or one filing if no pair exists.')}</p>
+ <Sources sources={sources} en={en}/></details></section>}
+ {notice}{unavailable}
+ {issue&&<><h2>{t('最近一期 AI 解读','Latest AI interpretation')}</h2><Interpretation edition={issue} en={en}/>
+ {older.length>0&&<details><summary>{t('往期解读','Previous editions')} · {older.length}</summary>{older.map(o=><Interpretation key={o.at} en={en} edition={o}/>)}</details>}</>}
+ {published&&<section><h2>{t('署名研究','Reviewed research')}</h2><p>{published.by} · {published.date}</p><p style={{whiteSpace:'pre-wrap'}}>{published.body}</p></section>}
+ <div className="study-background"><small>{t('研究背景与方法 · 固定参考资料','Background and methods · fixed references')}</small></div>
  {s.sections.map((a,n)=><section key={a[0]}><h2>{a[i]}</h2><p>{a[2+i]}</p>{s.id==='resilience'&&n===1&&<Geography en={en}/>}</section>)}
  <h2>{t('出处与复核','References')}</h2>
  {s.refs.map(([name,url],n)=><p key={url}><a href={url} target="_blank" rel="noreferrer">[{n+1}] {name} ↗</a></p>)}
- </>}</article>
-
- <div className="kb-screen"><details className="kb-box"><summary>{t('持续跟踪 · 新资料不自动改变正文','Follow-up sources · excluded from the paper')} ({lines.length})</summary>
- {notice}<input type="search" placeholder={t('在公司新闻中筛选市场或关键词','Filter company headlines')} aria-label="Market" value={market} onChange={e=>filter(e.target.value)}/>
- <div className="kb-pills">{firms.filter(f=>s.firms.includes(f.id)).map(f=><a key={f.id} href={link('companies',en,{company:f.id})}>{f.name_en}</a>)}</div>
- {lines.map((l,n)=><p key={n}><a href={l.slice(l.lastIndexOf(' ')+1)} target="_blank" rel="noreferrer">{l.slice(0,l.lastIndexOf(' '))} ↗</a></p>)}</details>
- <details className="kb-box"><summary>{t('用本文和最新资料建立个人笔记','Start a personal research notebook')}</summary><Notebook key={s.id+lang} s={s} en={en} evidence={evidence}/></details></div>
+ </article>
+ <details className="kb-box kb-screen"><summary>{t('个人笔记（可选）','Optional personal notebook')}</summary><Notebook key={s.id+lang} s={s} en={en} evidence={ready?note:''}/></details>
  </>;
 }

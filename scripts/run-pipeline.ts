@@ -3,6 +3,9 @@ import {prepare,stage,finish} from './news-inbox';
 import {summarizeTrends,TREND_URL,TREND_VERSION} from '../lib/research/trends';
 import companies from '../lib/research/companies.json';
 import {buildCompanySnapshot,loadCorpCodes} from '../lib/research/company-collector';
+import {GET as readCollection} from '../app/api/public/[...path]/route';
+import {STUDY_URL} from '../lib/research/records';
+import {updateStudies} from '../lib/research/study-updates';
 import {generateDaily} from '../lib/research/daily';
 import {COMPANY_VERSION,DAILY_VERSION,companyURL,dailyURL,koreaDay,isNewsRecord,primaryRecord} from '../lib/research/records';
 import {ENTERTAINMENT_VERSION,isKpop,lowValueEntertainment} from '../lib/research/entertainment';
@@ -179,7 +182,7 @@ export async function executePipeline(){
   await prepare(query);
   const budget=new AiBudget(query);
   setBudget(budget);
-  await budget.check(process.env.DEEPSEEK_API_KEY);
+  await budget.check();
   const catalog=JSON.parse(fs.readFileSync(path.resolve(process.cwd(),'lib/research/feeds.json'),'utf8'));
   const all=Array.isArray(catalog)?catalog:catalog.feeds;
   if(!Array.isArray(all))throw Error('feeds.json 格式错误');
@@ -200,7 +203,7 @@ export async function executePipeline(){
     const article=asArticle(r);if(article)eventRows.set(r.id,article);
   }
   const needsEntertainmentReview=(r:any)=>{const p=parseSources(r?.cluster_urls)[0];return r&&isNewsRecord(r)&&(normalizeCategory(r.assigned_category)==='entertainment'||isKpop(r.raw_title,p?.excerpt||'',p?.editorial_focus||(/The Korea Herald.*K-pop|Soompi.*音乐/i.test(r.source_site||'')?'kpop':'')))&&p?.editorial_version!==ENTERTAINMENT_VERSION;};
-  const counts={fetched:0,inserted:0,updated:0,duplicates:0,filtered_noise:0,filtered_sports:0,important:0,featured:0,not_selected:0,failed_sources:0,failed_items:0,community_updated:0,community_unconfigured:0,events_linked:0,cluster_updated:0,cluster_failed:0,companies_updated:0,companies_partial:0,daily_updated:0};
+  const counts={fetched:0,inserted:0,updated:0,duplicates:0,filtered_noise:0,filtered_sports:0,important:0,featured:0,not_selected:0,failed_sources:0,failed_items:0,community_updated:0,community_unconfigured:0,events_linked:0,cluster_updated:0,cluster_failed:0,companies_updated:0,companies_partial:0,daily_updated:0,studies_updated:0,studies_rejected:0};
   let analyzed=0;const verifyIds:any[]=[];const attempted=new Set<string>();
   async function processItem(item:any,feed:any,old?:any){
     if(analyzed>=itemLimit)return;
@@ -228,7 +231,7 @@ export async function executePipeline(){
         }
         return;
       }
-      analyzed++;stage='DeepSeek 新闻评估';
+      analyzed++;stage='AI 新闻评估';
       const analysis=await evaluateGeopoliticalRisk(title,CATEGORY_LABELS[seed],excerpt,{source:feed.name,focus:feed.focus});
       const category=analysis.intelligence.category;
       const regions=getValidRegionIds(analysis.region,title+' '+excerpt);
@@ -258,7 +261,7 @@ export async function executePipeline(){
     }catch(e){counts.failed_items++;console.warn(`条目失败：${title.slice(0,55)}；${describeError(e,stage)}`);}
   }
   if(dailyOnly||companiesOnly){
-    console.log(dailyOnly?'仅生成已入库数据的日报，不重新采集新闻':'仅采集公司公开披露');
+    console.log(dailyOnly?'仅使用已入库数据更新日报和专题':'仅采集公司公开披露');
   }else if(clusterOnly){
     const cutoff=Date.now()-backfillDays*86400000;
     const candidates=[...previous.rows as any[]].filter(r=>{
@@ -307,6 +310,10 @@ export async function executePipeline(){
       }));
       batches.push(...results);
     }
+    const korean=batches.filter(b=>b.feed.country==='韩国');
+    const summaryKR='韩国 RSS：'+korean.filter(b=>b.items.length>0).length+'/'+korean.length+' 个频道有候选；'+korean.reduce((a,b)=>a+b.items.length,0)+' 条（筛选、去重前）';
+    if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'- '+summaryKR+'\n');
+    console.log(summaryKR);
     // Major results first, then rotate through sources; a small budget cannot starve the last source.
     const queue=fairCandidateQueue(batches);
     console.log(`候选队列 ${queue.length} 条；本轮最多 ${itemLimit} 条 AI 评估；重大结果优先、其余轮询信源。`);
@@ -406,9 +413,36 @@ export async function executePipeline(){
       }catch(e){counts.failed_items++;console.warn(describeError(e,'日报 '+day));}
     }
   }
+  // Read through the same grouping, thresholds and reporting periods as the public dashboard.
+  if(!budget.reason&&!backfill&&!clusterOnly&&!communityOnly&&!companiesOnly&&!skipDaily){
+    try{
+      const read=async(path:string)=>{
+        const r=await readCollection(new Request('https://korea-brief.local/api/public/'+path+'?fresh=1'));
+        if(!r.ok)throw Error('专题底稿读取失败：'+path);
+        const data=await r.json();
+        if(!data.success||!Array.isArray(data.items))throw Error('专题底稿格式错误');
+        return data.items;
+      };
+      const [news,companiesData]=await Promise.all([read('data'),read('companies')]);
+      const existing=(await query('SELECT * FROM public.english_hot_news WHERE raw_url=$1 LIMIT 1',[STUDY_URL])).rows[0];
+      const result=await updateStudies(news,companiesData,primaryRecord(existing)?.editions);
+      counts.studies_rejected=result.invalid;
+      if(result.updated){
+        const values:Record<string,any>={raw_url:STUDY_URL,raw_title:'Korea Brief · 专题跟踪',translated_title:'Korea Brief · 专题跟踪',
+          source_site:'Korea Brief',assigned_category:'经济',ai_score:1,ai_summary:'自动研究更新',deep_report:null,
+          cluster_urls:JSON.stringify([{url:STUDY_URL,content_type:'study_update',editions:result.editions}])};
+        if(columns.has('has_report'))values.has_report=false;
+        const id=await writeRecord(existing,values);if(id!==undefined)verifyIds.push(id);
+        counts.studies_updated=result.updated;
+      }
+      const info='专题更新 '+counts.studies_updated+' / 校验或调用未通过 '+counts.studies_rejected+' / 其余无新增可比证据或暂缓';
+      console.log(info);
+      if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'- '+info+'\n');
+    }catch(e){counts.failed_items++;console.warn(describeError(e,'专题更新'));}
+  }
   const usage=(await query("SELECT calls,micro FROM kb_private.ai_usage WHERE day=(now() AT TIME ZONE 'Asia/Seoul')::date")).rows[0];
   const backlog=(await query('SELECT count(*) AS n FROM kb_private.inbox')).rows[0].n;
-  const summary='AI: '+(budget.reason||'正常')+' | 本进程调用 '+budget.calls+' | 今日累计 '+(usage?.calls||0)+' 次，预计 ¥'+(Number(usage?.micro||0)/1e6).toFixed(3)+' | 暂存待评 '+backlog+' | 新闻新增 '+counts.inserted+' / 更新 '+counts.updated;
+  const summary='AI: '+(budget.reason||'正常')+' | 本进程调用 '+budget.calls+' (DeepSeek '+budget.attempts.deepseek+'，Gemini '+budget.attempts.gemini+')'+' | 今日累计 '+(usage?.calls||0)+' 次，预计 ¥'+(Number(usage?.micro||0)/1e6).toFixed(3)+' | 暂存待评 '+backlog+' | 新闻新增 '+counts.inserted+' / 更新 '+counts.updated;
   console.log(summary);
   if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'- '+summary+'\n');
   if(budget.reason){

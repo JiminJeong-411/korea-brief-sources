@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'ingest=采集并补评少量旧数据；check=只检查；reassess=仅重评旧数据；cluster=聚合已有报道；companies=公司披露；daily=只生成日报；community=只更新舆情'
+        description: 'ingest=采集并补评少量旧数据；check=只检查；reassess=仅重评旧数据；cluster=聚合已有报道；companies=公司披露；daily=更新日报和专题；community=只更新舆情'
         required: true
         default: ingest
         type: choice
@@ -35,6 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 110
     env:
+      AI_PROVIDER: ${{ vars.AI_PROVIDER || 'auto' }}
       AI_DAILY_CALLS: ${{ vars.AI_DAILY_CALLS || '900' }}
       AI_DAILY_FEN: ${{ vars.AI_DAILY_FEN || '1000' }}
       PIPELINE_WORKDIR: ${{ vars.PIPELINE_WORKDIR || '.' }}
@@ -88,6 +89,7 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           NAVER_CLIENT_ID: ${{ secrets.NAVER_CLIENT_ID }}
           NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
@@ -117,6 +119,7 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         run: |
           set -euo pipefail
@@ -129,18 +132,20 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         run: |
           set -euo pipefail
           cd "$PIPELINE_PROJECT"
           node --import "$PIPELINE_RUNTIME/node_modules/tsx/dist/loader.mjs" scripts/run-pipeline.ts --cluster-existing --days=30 --limit=60 --cluster-limit=120
-      - name: Publish daily briefs from stored evidence
+      - name: Update daily briefs and research from stored evidence
         if: ${{ !cancelled() && env.KB_AI_PAUSED != '1' && steps.preflight.outcome == 'success' && env.RUN_MODE == 'ingest' }}
         shell: bash
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         run: |
           set -euo pipefail

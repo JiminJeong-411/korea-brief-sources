@@ -13,7 +13,7 @@ export const risks=[
  {id:'supply',zh:'供应与产能',en:'Supply & capacity',terms:/supply chain|shortage|capacity|供应链|短缺|产能|공급망|부족/i},
  {id:'ip',zh:'版权与合约',en:'Rights & contracts',terms:/copyright|license|licensing|contract|royalt|版权|授权|合约|계약|저작권/i}
 ];
-export type Signal={id:string|number;date:string;basis:string;title:string;titleEn:string;terms:string;korea:number;importance:number;source:string;url:string;category:string;regions:string[];mentions:string[];articles:number};
+export type Signal={id:string|number;date:string;basis:string;title:string;titleEn:string;terms:string;original?:string;korea:number;importance:number;source:string;url:string;category:string;regions:string[];mentions:string[];articles:number};
 export function tag(r:Signal){
  const text=[r.title,r.terms].join(' ');
  return {...r,day:r.date&&Number.isFinite(Date.parse(r.date))?koreaDay(Date.parse(r.date)):'',

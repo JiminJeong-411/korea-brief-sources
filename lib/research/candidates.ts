@@ -7,6 +7,7 @@ export function chooseCandidates(feed:any,items:any[],now=Date.now()):any[]{
  const valid=items.slice(0,200).filter(item=>{
    const t=String(item.title||''),body=String(item.contentSnippet||item.summary||item.content||'');
    const time=Date.parse(item.isoDate||item.pubDate||'');
+   if(feed.max_age_days&&(!Number.isFinite(time)||time<now-feed.max_age_days*86400000||!/^https?:\/\//i.test(item.link||'')||!t.trim()))return false;
    if(Number.isFinite(time)&&(time<now-30*86400000||time>now+3600000))return false;
    return !!t&&(!entertainment||!lowValueEntertainment(t))&&(!sports||keepSportsNews('sports',t,body));
  });

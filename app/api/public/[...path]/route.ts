@@ -1,4 +1,4 @@
-import {TREND_URL,relatedCompany} from '../../../../lib/research/records';
+import {STUDY_URL,TREND_URL,relatedCompany} from '../../../../lib/research/records';
 import companyCatalog from '../../../../lib/research/companies.json';
 import {COMPANY_VERSION,DAILY_VERSION,companyURL,isNewsRecord,primaryRecord} from '../../../../lib/research/records';
 import {TimedCache} from '../../../../lib/research/cache';
@@ -123,7 +123,7 @@ export async function GET(request: Request) {
   if(before && (!/^20\d{2}-\d{2}-\d{2}$/.test(before)||!Number.isFinite(Date.parse(before))||new Date(before).toISOString().slice(0,10)!==before))return Response.json({error:'INVALID_DATE'},{status:400});
   if (url.pathname.endsWith('/refresh')) return Response.json({success:true, mode:'read-latest', message:'重新读取已入库新闻；采集通过现有 pipeline 执行。'}, {headers:{'Cache-Control':'no-store'}});
 
-  const modeParam = analytics?'data':url.pathname.endsWith('/daily')?'daily':url.pathname.endsWith('/companies')?'companies':url.searchParams.get('mode') || '';
+  const modeParam = analytics?'data':url.pathname.endsWith('/studies')?'studies':url.pathname.endsWith('/daily')?'daily':url.pathname.endsWith('/companies')?'companies':url.searchParams.get('mode') || '';
   const categoryParam = url.searchParams.get('category') || '';
   const regionParam = url.searchParams.get('region') || '';
   const qParam = url.searchParams.get('q') || '';
@@ -152,14 +152,15 @@ export async function GET(request: Request) {
     }
     const briefRequest=url.pathname.endsWith('/brief');
     if(briefRequest){const id=url.searchParams.get('id')||'';if(!/^[1-9]\d*$/.test(id))return Response.json({error:'INVALID_REPORT_ID'},{status:400});params.set('id','eq.'+id);params.set('limit','1');}
+    if(modeParam==='studies')params.set('raw_url','eq.'+STUDY_URL);
     if(modeParam==='companies')params.set('raw_url','in.('+companyCatalog.map(c=>JSON.stringify(companyURL(c.stock_code))).join(',')+')');
     if(modeParam==='daily')params.set('raw_url','like.https://korea-brief.local/daily/*');
-    if(!['daily','companies','community'].includes(modeParam)&&!briefRequest)params.set('raw_url','not.like.https://korea-brief.local/*');
+    if(!['daily','companies','community','studies'].includes(modeParam)&&!briefRequest)params.set('raw_url','not.like.https://korea-brief.local/*');
     if(modeParam==='community'){
       params.set('raw_url','in.('+[...communityCatalog.filter(s=>s.enabled).map(s=>s.homepage),TREND_URL].map(s=>JSON.stringify(s)).join(',')+')');
     }
     const loadRecords=async()=>{const rawRecords:any[]=[];
-    for(let offset=0;offset<(['community','daily','companies'].includes(modeParam)?500:2000);offset+=pageLimit){
+    for(let offset=0;offset<(['community','daily','companies','studies'].includes(modeParam)?500:2000);offset+=pageLimit){
       params.set('offset',String(offset));
       const res=await retry(async()=>{
         const r=await fetch(`${supabaseUrl}/rest/v1/${tableName}?${params}`,{
@@ -172,7 +173,11 @@ export async function GET(request: Request) {
       rawRecords.push(...rows);if(rows.length<pageLimit)break;
     }
       return rawRecords;};
-    const rawRecords=briefRequest?await loadRecords():await publicRowsCache.get([supabaseUrl,anonKey,['community','daily','companies'].includes(modeParam)?modeParam:before?'data:'+before:'news'].join('|'),loadRecords,url.searchParams.get('fresh')==='1');
+    const rawRecords=briefRequest?await loadRecords():await publicRowsCache.get([supabaseUrl,anonKey,['community','daily','companies','studies'].includes(modeParam)?modeParam:before?'data:'+before:'news'].join('|'),loadRecords,url.searchParams.get('fresh')==='1');
+    if(modeParam==='studies'){
+      const issue=primaryRecord(rawRecords.find(r=>r.raw_url===STUDY_URL));
+      return Response.json({success:true,editions:issue?.content_type==='study_update'?issue.editions:{}},{headers:{'Cache-Control':'no-store'}});
+    }
     if(modeParam==='companies'){
       const items=companyCatalog.map(c=>{
         const rows=rawRecords.filter(r=>r.raw_url===companyURL(c.stock_code));
@@ -311,7 +316,7 @@ export async function GET(request: Request) {
       return Response.json({success:true,scanned:rawRecords.length,capped:rawRecords.length>=2000,
         oldest:collected[0]||null,newest:collected.at(-1)||null,pending:pendingAssessment,version:SELECTION_VERSION,
         items:eventRecords.map((r:any)=>({
-          id:r.id,title:r.title.slice(0,300),titleEn:r.title_en,date:r.date,basis:r.date_basis,category:r.category,
+          id:r.id,title:r.title.slice(0,300),titleEn:r.title_en,original:r.originalTitle,date:r.date,basis:r.date_basis,category:r.category,
           regions:r.regions,korea:r.intelligence.korea,importance:r.intelligence.importance,source:r.source,
           url:r.url,articles:r.article_count,report:r.hasReport?r.report_id:null,
           // Match against original headlines across the cluster, not inferred corporate exposure.

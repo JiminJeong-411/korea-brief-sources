@@ -1,4 +1,4 @@
-name: Korea Brief source checks
+name: Korea Brief coverage and research checks
 on:
   push:
     branches: ['kb/coverage-check-*']
@@ -17,6 +17,15 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - run: npm install --ignore-scripts --no-save --prefix "$RUNNER_TEMP/feed-check" --no-audit --no-fund rss-parser@3.13.0
+      - run: npm install --ignore-scripts --no-save --prefix "$RUNNER_TEMP/feed-check" --no-audit --no-fund rss-parser@3.13.0 tsx@4.23.15 typescript@5.9.3 @types/node@22 @types/react@19 react@19.2.6 lucide-react@1.31.0
       - run: ln -s "$RUNNER_TEMP/feed-check/node_modules" node_modules
       - run: node scripts/check-korean-feeds.mjs
+      - run: node --import tsx tests/study-dashboard.mjs
+      - run: node --import tsx tests/observatory.mjs
+      - run: node --import tsx tests/ingest-resilience.mjs
+      - name: Check research components and shared types
+        run: |
+          cat > tsconfig.research.json <<'JSON'
+          {"extends":"./tsconfig.json","compilerOptions":{"types":["node"],"incremental":false},"include":["app/components/observatory.tsx","lib/research/study-updates.ts"]}
+          JSON
+          node node_modules/typescript/bin/tsc -p tsconfig.research.json
