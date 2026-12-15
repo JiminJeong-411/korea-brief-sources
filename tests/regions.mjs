@@ -36,6 +36,9 @@ const cases=[
  ['[속보] 李대통령, 일본 총리와 회담','','',[0]],
  ['Gina Rinehart announces new plan','','',[6]],
  ['European Commission President von der Leyen meets Xi Jinping','','',[0,2]],
+ ['Brasil: “Eu acredito na democracia”','','',[4]],
+ ['According to the Korea Herald, Brazil approves new health programme','','',[4]],
+ ['据韩联社报道，巴西再度降息','','',[4]],
  ['Brazil inflation figures – The Korea Herald','','',[4]]
 ];
 for(const [raw,translated,body,ids] of cases)assert.deepEqual(eventRegions(raw,translated,body),ids.map(i=>REGION_IDS[i]),raw);
