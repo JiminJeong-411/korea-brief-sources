@@ -1,11 +1,11 @@
 import filings from './label-filings.json';
+import {japanStudy} from './japan';
 import {policies} from './policy';
 
 export const benchmarks=filings.flatMap(f=>f.years.map(y=>({
  company:f.company,year:y.year,sales:y.sales/f.divisor,domestic:y.domestic/f.divisor,
  operating:y.profit/f.divisor,share:100*(1-y.domestic/y.sales),margin:100*y.profit/y.sales,url:("url" in y&&y.url)||f.url
 })));
-const japanLetter='https://hybecorp.com/archive/20WV489ETCG3frn4HF5XycszZ8B0xzl82AyrT88YIQ8vGF9Y1Th3TZIoqJ6dfP91QlwYrfPlCtGTEEejtOjXOqCT9fxsSDxgMQYrRs45WfmPbJni9U9q3K7wQgnFubHq.pdf';
 const policy=(id:string)=>policies.find(p=>p.id===id)!;
 export const studies=[
  {id:'resilience',sector:'culture',firms:['hybe','sm','jyp','yg'],
@@ -20,16 +20,7 @@ export const studies=[
   ['反例与替代解释','Alternative explanations','以 2023 至 2024 年为例，比例上升也可能来自本土销售下降。HYBE 的韩国收入从 788.3 降至 759.1 十亿韩元；JYP 同期从 250.9 增至 256.0 十亿韩元，不能用同一原因解释两家公司。还应核对回归排期、巡演结算时点、并购和汇率。','In 2023–24 a rising overseas share could also reflect falling domestic sales. HYBE’s domestic revenue fell from KRW 788.3bn to 759.1bn; JYP’s rose from 250.9bn to 256.0bn. The same explanation cannot cover both. Check release cycles, tour settlement dates, acquisitions and exchange rates.'],
   ['下一步验证','Limits and next test','三个年度、两次变化不足以衡量长期财务韧性，更不足以做因果推断。下一步固定会计口径，补齐至少五个财年，以营业利润率波动、经营现金流与负债率交叉验证；将分散到多个市场与集中于单一海外市场分别编码。','Three annual observations per firm cannot establish resilience or causality. Extend to at least five fiscal years on a consistent accounting basis. Compare margin volatility, operating cash flow and leverage. Code geographic diversification separately from dependence on a single foreign market.']
   ],refs:filings.map(f=>[f.company+' · '+(f.company==='JYP'?'DART':'KRX')+' FY2025',f.url]).concat([['JYP · KRX FY2024','https://kind.krx.co.kr/external/2025/03/17/000723/20250317003160/11011.htm']])},
- {id:'japan',sector:'culture',firms:['hybe','sm'],
-  title:['进入日本市场：输出艺人，还是在当地建立能力？','Exporting artists or building local capabilities in Japan?'],
-  lead:['HYBE 与 SM 的公开材料说明，本土化可以发生在人才培养、版权运营和粉丝服务等不同环节。','HYBE and SM describe localization at different points in talent development, rights management and fan services.'],
-  sections:[
-  ['比较设计','Design','将本土化定义为由当地机构持续承担的业务职能。面向日本发行一张专辑属于市场进入，但仅凭发行地点不认定团队在当地培养。将战略意图、实际运营和财务结果分开编码。','Define localization as an ongoing business function performed locally. A release in Japan counts as market entry, but does not establish local talent development. Code stated intent, operating activity and financial outcomes separately.'],
-  ['两种一手证据','Two kinds of primary evidence','HYBE 2.0 股东信提出在日本培育本地人才 [1]，这是管理层的计划。SM 日本公司业务页列出艺人管理和粉丝俱乐部等业务 [2]，这是企业自述的职能。文件性质不同，不能据此断言哪家公司本土化更深。','HYBE’s 2.0 letter discusses developing local talent in Japan [1]. That is management intent. SM Japan lists management and fan clubs among its activities [2]. These are self-described operations. The documents serve different purposes and cannot rank the firms.'],
-
-  ['可以量化到哪一步','A measurable boundary','SM 的地区披露显示，2024 年日本收入约为 143.58 十亿韩元，占合并营收约 14.5% [3]。这个数包含不同业务，不能当作当地培养艺人的直接收益。若另一家公司只披露亚洲合计，不能把整个区域填到日本一栏。','SM disclosed about KRW 143.58bn of Japanese revenue for FY2024, around 14.5% of consolidated sales [3]. The number covers multiple activities. It cannot isolate returns on locally trained talent. An Asia total for another firm cannot substitute for Japan sales.'],
-  ['反证与决策','What would change the assessment','对同一时期的本地出道项目、韩国艺人的日本发行和续订会员分别记录合作方、运营方与可比收入。若单纯引进成熟艺人也能实现相近留存，则需要重新评估建设本地团队的边际价值。','Match local debuts and imported releases over the same period. Record operators, partners, comparable sales and membership renewals. If imported acts sustain similar retention, reassess the incremental value of a local team.']
-  ],refs:[['HYBE 2.0 · Letter to shareholders',japanLetter],['SM Entertainment Japan · Business','https://smej.co.jp/english/company/business/'],['SM · KRX FY2025, geographic revenue',filings[1].url]]},
+ japanStudy,
  {id:'markets',sector:'culture',firms:['hybe','sm','jyp','yg','cj-enm'],
   title:['中韩文化交流变化与市场分散','Cultural exchange and market diversification'],
   lead:['日本和北美的新增业务是在分散风险，还是由全球巡演周期推动？','Do new activities in Japan and North America diversify exposure or reflect a touring cycle?'],

@@ -95,7 +95,10 @@ export function studyWindow(study:Study,events:Signal[],companies:any[],now=Date
   const [rise,lower]=panel();
   result=['四家公司 2023–2025 年相邻财年对照中，海外占比上升的 '+rise+' 次里，有 '+lower+' 次营业利润率反而下降。海外扩张本身并不能保证利润率改善。','Across four companies in FY2023–25, margins fell in '+lower+' of '+rise+' year-to-year comparisons with a rising overseas share. Expansion alone did not guarantee better margins.'];
  }
- if(comparable.length>=2){
+ if(study.id==='japan'&&!hits.length){
+  result=['本期未匹配到新的相关报道。集团合并报表仅供参考，不能替代日本市场数据。','No matching reports in this window. Group filings provide context, not a measure of activity in Japan.'];
+ }
+ if(study.id!=='japan'&&comparable.length>=2){
   const values=comparable.map(c=>Number(c.margin));
   const range=fixed(Math.max(...values)-Math.min(...values));
   result[0]+=' '+period+' 可比的 '+values.length+' 家企业合并营业利润率相差 '+range+' 个百分点，属于公司整体口径。';

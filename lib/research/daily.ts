@@ -1,3 +1,4 @@
+import {eventRegions,REGION_IDS} from './regions.mjs';
 import {createHash} from 'node:crypto';
 import {requestJSON} from './ai';
 import {clusterPublicArticles,readEvent} from './clustering';
@@ -13,7 +14,7 @@ export function dailyEvidence(rows:any[],day:string,now=Date.now()){
    const a=readIntelligence(p.intelligence,(row.raw_title||'')+' '+(p.excerpt||''),{title:row.raw_title||''});
    if(!isImportant(a)||p.screening?.version===SELECTION_VERSION&&p.screening.eligible===false||!keepSportsNews(a!.category,row.raw_title||'',p.excerpt||'')||a!.category==='entertainment'&&lowValueEntertainment(row.raw_title||''))continue;
    const date=p.published_at||p.received_at||row.created_at;if(!Number.isFinite(Date.parse(date))||Date.parse(date)>=end)continue;
-   news.push({id:row.id,url:row.raw_url,title:row.translated_title||row.raw_title,originalTitle:row.raw_title,excerpt:p.excerpt||'',summary:row.ai_summary||'',source:row.source_site,date,date_basis:p.published_at?'published':'ingested',category:a!.category,regions:p.regions||[],intelligence:a,event:readEvent(p.event),sources:[{url:row.raw_url,title:row.raw_title,source:row.source_site,published_at:p.published_at||null}]});
+   news.push({id:row.id,url:row.raw_url,title:row.translated_title||row.raw_title,originalTitle:row.raw_title,excerpt:p.excerpt||'',summary:row.ai_summary||'',source:row.source_site,date,date_basis:p.published_at?'published':'ingested',category:a!.category,regions:eventRegions(row.raw_title,row.translated_title,p.excerpt||row.original_excerpt),intelligence:a,event:readEvent(p.event),sources:[{url:row.raw_url,title:row.raw_title,source:row.source_site,published_at:p.published_at||null}]});
   }else if(p.content_type==='company_profile'){
    const c=p.company;
    for(const d of (c?.disclosures||[]).filter((d:any)=>inWindow(d.date+'T00:00:00+09:00',start,end)).slice(0,3))other.push({type:'company',url:d.url,title:d.title,source:row.source_site,excerpt:'公告清单仅提供标题，未阅读全文：'+d.title,date:d.date+'T00:00:00+09:00'});
@@ -29,7 +30,7 @@ export function dailyEvidence(rows:any[],day:string,now=Date.now()){
  for(const r of sorted.slice().sort((a,b)=>b.intelligence.importance-a.intelligence.importance))if(chosen.length<8&&!chosen.includes(r))chosen.push(r);
  const sources=[...chosen.map(r=>({type:'news',url:r.url,title:r.title,source:r.source,excerpt:(r.originalTitle+' '+r.excerpt).slice(0,2400),summary:r.summary,date:r.date,date_basis:r.date_basis,regions:r.regions,category:r.category,importance:r.intelligence.importance,korea:r.intelligence.korea,source_count:r.source_count,event_id:r.event_id,coverage:r.sources})),...other.filter(r=>r.type==='company').slice(0,4),...other.filter(r=>r.type==='community').slice(0,3)].map((r,i)=>({...r,ref:String(i+1)}));
  return {day,start:new Date(start).toISOString(),end:new Date(end).toISOString(),complete,sources,
-  coverage:{events:events.length,raw_articles:news.filter(r=>inWindow(r.date,start,end)).length,selected_news:chosen.length,regions:Object.fromEntries(['east-asia','southeast-asia','europe','north-america','south-america','africa','oceania','middle-east'].map(id=>[id,events.filter(r=>r.regions.includes(id)).length]))},
+  coverage:{events:events.length,raw_articles:news.filter(r=>inWindow(r.date,start,end)).length,selected_news:chosen.length,regions:Object.fromEntries(REGION_IDS.map(id=>[id,events.filter(r=>r.regions.includes(id)).length]))},
   signature:createHash('sha256').update(JSON.stringify([DAILY_VERSION,day,complete,sources])).digest('hex')};
 }
 function englishSection(input:any){
