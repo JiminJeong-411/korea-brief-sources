@@ -27,13 +27,9 @@ for(const region of [...REGION_IDS,'other']){
  if(region!=='other')assert.equal(feed.regions.find(r=>r.id===region)?.count,expected.length);
 }
 console.log('PASS regional feed IDs, counts and dashboard agree');
-// Print public headlines for spot checks of cross-border and local stories.
-for(const r of rows.filter(r=>/巴西|圣保罗|里约热内卢|bra[sz]il|são paulo|rio de janeiro|브라질/i.test(r.title+' '+r.original))){
- console.log('BRAZIL',r.id,r.regions.join(','),r.title.slice(0,85));
-}
-
-
-for(const r of rows){
- if(!r.regions.length)console.log('REVIEW',r.id,r.source,' | ',r.title.slice(0,66),' | ',r.original.slice(0,95));
- else if(!r.regions.includes('east-asia'))console.log('TAG',r.regions.join(','),r.id,r.title.slice(0,65));
+// Optional keyword for manual spot checks, e.g. node scripts/audit-region-feed.mjs 巴西
+const keyword=process.argv[2]?.toLowerCase();
+if(keyword)for(const r of rows){
+ if((r.title+' '+r.original).toLowerCase().includes(keyword))
+  console.log('SAMPLE',r.id,r.regions.join(','),r.title.slice(0,85));
 }
