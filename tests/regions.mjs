@@ -39,6 +39,19 @@ const cases=[
  ['Brasil: “Eu acredito na democracia”','','',[4]],
  ['According to the Korea Herald, Brazil approves new health programme','','',[4]],
  ['据韩联社报道，巴西再度降息','','',[4]],
+ ['Al Ain prevail in AFC Champions League','','',[7]],
+ ['Indian Premier League draw','','',[]],
+ ['South African Premier League final','','',[5]],
+ ['UEFA Champions League returns','','',[2]],
+ ['The Korea Times reports Brazil inflation data','','',[4]],
+ ['K-pop group Stray Kids to play Sydney','','',[0,6]],
+ ['LG Innotek releases quarterly figures','','',[0]],
+ ['Job openings climb twice as fast in Brazil','','',[4]],
+ ['Nigerian conflict toll second only to Ukraine','','',[5]],
+ ['한미팩트시트 관련 후속 협의','','',[0,3]],
+ ['Compared with Japan, Brazilian production is accelerating','','',[4]],
+ ['与美国相比，巴西市场仍在增长','','',[4]],
+ ['Champions League preliminary draw','','',[]],
  ['Brazil inflation figures – The Korea Herald','','',[4]]
 ];
 for(const [raw,translated,body,ids] of cases)assert.deepEqual(eventRegions(raw,translated,body),ids.map(i=>REGION_IDS[i]),raw);
