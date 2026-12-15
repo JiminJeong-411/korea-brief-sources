@@ -119,7 +119,7 @@ export function Observatory({view,en,params,refresh}:{view:string;en:boolean;par
     <a href={link('research',en,{study:a.sector==='cars'?'autos':a.sector==='culture'?'japan':a.sector==='platforms'?'platforms':'rules'})}>{t('研究问题','Research question')} →</a></div>
     <details><summary>{t('相关报道线索，非政策进展','Related leads, not verified milestones')} · {matches.length}</summary><Evidence rows={matches} en={en}/></details></article>;
  });
- if(view==='research')return <div className="kb"><Studies en={en} params={params} firms={firms} records={rows} notice={notice} ready={!!dataset&&!!finance.data} failed={!!studies.error} history={studies.data?.editions||{}}/></div>;
+ if(view==='research')return <div className="kb"><Studies en={en} params={params} firms={firms} records={rows} notice={notice} ready={!!dataset&&(!!finance.data||!!finance.error)} failed={!!studies.error} history={studies.data?.editions||{}}/></div>;
  if(view==='policy')return <div className="kb">{tabs}<input type="search" placeholder={t('搜索政策、机构或地区','Find a policy, authority or region')} aria-label="Policy" value={keyword} onChange={e=>search(e.target.value)}/>
  <p className="kb-note">{t('时间线记录原始文件中的历史节点，并非实时法规清单。企业为跟踪对象；新闻标题匹配不能证明企业已经响应。','Historical milestones, not a live register. Companies are watchlists. Headline matches do not establish a response.')}</p>
  {policyCards.length?policyCards:<p>{t('未找到相关政策','No matching policies')}</p>}{notice}</div>;
@@ -140,7 +140,7 @@ export function Observatory({view,en,params,refresh}:{view:string;en:boolean;par
  {mode==='filings'?<>{tabs}{finance.error&&<p role="alert">{t('财报加载失败','Filings unavailable')}</p>}<Financials firms={firms} ids={ids} en={en}/></>:mode==='geo'?<Geography en={en}/>:<>
  <div className="db-tools">
  <div className="db-range"><div className="db-days">{[0,7,30,90].map(n=><button key={n} aria-pressed={n===windowDays&&!start&&!end} onClick={()=>period(n)}>{n?n+(en?'D':' 天'):t('全部','All')}</button>)}</div>
- <small>{sample?range[0]+' — '+range.at(-1)+' · KST':t('暂无匹配事件','No events')}</small></div>
+ <small>{signals.error?t('读取失败','Unavailable'):!dataset?t('正在读取数据…','Loading data…'):sample?range[0]+' — '+range.at(-1)+' · KST':t('暂无匹配事件','No events')}</small></div>
  <div className="kb-pills db-scope" onChange={()=>drill(null)}>
  <select aria-label="Sector" value={sector} onChange={e=>chooseSector(e.target.value)}><option value="">{t('全部行业','All sectors')}</option>{sectors.map(s=><option key={s.id} value={s.id}>{title(s)}</option>)}</select>
  <select value={region} aria-label="Region" onChange={e=>locate(e.target.value)}><option value="">{t('全部地区','All regions')}</option>{REGIONS.map(r=><option key={r.id} value={r.id}>{en?r.en:r.title}</option>)}</select>
@@ -154,6 +154,7 @@ export function Observatory({view,en,params,refresh}:{view:string;en:boolean;par
  <button onClick={()=>{period(0);chooseSector('');locate('');identify('');search('');scoreMin('');}}>{t('重置','Reset')}</button></div>
  </div>
  {start&&end&&start>end&&<p role="alert">{t('开始日期晚于截止日期。','Invalid date range.')}</p>}
+ {!dataset&&!signals.error&&<div className="db-skeleton" aria-hidden="true"><div className="db-kpis"><span/><span/><span/><span/></div><div className="db-grid db-primary"><span/><span/></div></div>}
  {dataset&&(mode==='ledger'?<Ledger key={JSON.stringify([slice,lower,end,region,sector,risk,company,score,keyword])} rows={ledger} en={en} slice={slice} back={()=>change('dashboard')}/>:<Dashboard rows={selected} en={en} open={viewLedger}/>)}
  {notice}
  <p className="kb-note">{t('快捷时段以样本最新事件为终点。按每个事件最后一篇入选报道的韩国日期计数，缺少发布时间时用入库日。自选截止日期也限制入库时间。企业只统计原文标题中的提及；风险词不等于实际损失。','Presets end on the latest observed event. Last eligible report per event in KST; collection date if missing. Custom end dates also limit collection. Firm names come from original headlines. Keywords do not imply losses.')}</p>
