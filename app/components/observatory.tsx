@@ -93,7 +93,7 @@ export function Observatory({view,en,params,refresh}:{view:string;en:boolean;par
  const caption=sample?[dates[0],dates.at(-1)].join(' – ')+' KST · n='+sample:'n=0';
  const bucket=(items:{id:string;name:string}[],get:(r:Row)=>string[])=>items.map(({id,name})=>({id,name,n:selected.filter(r=>get(r).includes(id)).length}));
  const fields=companies.filter(c=>!sectorInfo||sectorInfo.ids.includes(c.id));
- const days=[...new Set(dates)],monthly=days.length>31;
+ const days=[...new Set(dates)],monthly=days.length>14;
  const times=[...new Set(days.map(d=>d.slice(0,monthly?7:10)))];
  const dataLink=link('data',en,{sector,company});
  const day=(s:string)=>s?koreaDay(Date.parse(s)):'—';
@@ -145,7 +145,7 @@ export function Observatory({view,en,params,refresh}:{view:string;en:boolean;par
  {sample>0&&<div className="kb-grid">
  <Chart en={en} title={t('地区分布','Regional coverage')} caption={caption} values={bucket(REGIONS.map(r=>({id:r.id,name:en?r.en:r.title})),r=>r.regions)} onPick={locate}/>
  <Chart en={en} title={t('风险关键词','Watch terms')} caption={caption} values={bucket(risks.map(r=>({id:r.id,name:title(r)})),r=>r.risks)} onPick={identify}/>
- <Chart en={en} title={t('事件趋势 · 有记录的','Observed ')+(monthly?t('月份','months'):t('日期','days'))} caption={caption} values={bucket(times.slice(-12).map(id=>({id,name:id})),r=>[r.day.slice(0,monthly?7:10)])}/>
+ <Chart en={en} title={t('事件趋势 · 有记录的','Observed ')+(monthly?t('月份','months'):t('日期','days'))} caption={caption} values={bucket(times.map(id=>({id,name:id})),r=>[r.day.slice(0,monthly?7:10)])}/>
  <Chart en={en} title={t('企业提及','Firm mentions')} caption={caption} values={bucket(fields.map(c=>({id:c.id,name:en?c.name_en:c.name})),r=>r.mentions).filter(v=>v.n).sort((a,b)=>b.n-a.n).slice(0,10)} onPick={setCompany}/>
  </div>}
  <section className="kb-box"><h3>{t('查阅匹配的原文','Source articles')}</h3><Evidence rows={selected} en={en}/></section></>}

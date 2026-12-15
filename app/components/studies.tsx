@@ -9,12 +9,22 @@ export function Geography({en}:{en:boolean}){
  const t=(z:string,e:string)=>en?e:z;
  return <section id="markets" className="kb-box">
  <div className="kb-row"><h2>{t('海外收入与经营表现','Sales abroad and performance')}</h2>
- <button className="kb-btn" onClick={()=>download('KoreaBrief-labels-2023-24.csv',toCSV([['Firm','FY','Revenue KRW bn','Domestic KRW bn','Operating profit KRW bn','Non-domestic %','Operating margin %','Filing'],...benchmarks.map(r=>Object.values(r))]),'text/csv')}>CSV ↓</button></div>
+ <button className="kb-btn" onClick={()=>download('KoreaBrief-labels-2023-25.csv',toCSV([['Firm','FY','Revenue KRW bn','Domestic KRW bn','Operating profit KRW bn','Non-domestic %','Operating margin %','Filing'],...benchmarks.map(r=>Object.values(r))]),'text/csv')}>CSV ↓</button></div>
  <p className="kb-note">{t('固定研究样本 · 合并报表 · 十亿韩元 · 从年报地区销售与损益数据计算，不随新闻筛选变化。','Fixed panel · consolidated KRW bn · annual geographic and income disclosures, independent of news filters.')}</p>
+ <div className="kb-compare">{['HYBE','SM','JYP','YG'].map(firm=>{
+ const cases=benchmarks.filter(b=>b.company===firm);
+ return <div key={firm}><strong>{firm}</strong>
+ {cases.map(b=><div className="kb-pair" key={b.year}>
+ <small>{b.year}</small>
+ <span><i style={{width:b.share+'%'}}/>{fmt(b.share)}%</span>
+ <span><i style={{width:Math.abs(b.margin)+'%',background:b.margin<0?'repeating-linear-gradient(45deg,#333 0 1px,#eee 1px 3px)':'#aaa'}}/>{fmt(b.margin)}%</span>
+ </div>)}</div>;
+ })}</div>
+ <p className="kb-note">{t('每年上行：海外占比。下行：营业利润率，斜纹表示亏损。两行使用相同的百分比刻度。','For each year: non-domestic share above, operating margin below. Hatching marks a loss. Both use the same percentage scale.')}</p>
  <div className="kb-scroll"><table><thead><tr>{(en?['Firm','FY','Sales','Domestic','Op. profit','Abroad*','Margin']:['企业','财年','营收','韩国收入','营业利润','海外占比*','营业利润率']).map(n=><th key={n}>{n}</th>)}</tr></thead>
  <tbody>{benchmarks.map(r=><tr key={r.company+r.year}><td><a target="_blank" rel="noreferrer" href={r.url}>{r.company} ↗</a></td><td>{r.year}</td><td>{fmt(r.sales)}</td><td>{fmt(r.domestic)}</td><td>{fmt(r.operating)}</td>
  <td><span className="kb-meter"><i style={{width:r.share+'%'}}/></span>{fmt(r.share)}%</td><td>{fmt(r.margin)}%</td></tr>)}</tbody></table></div>
- <p className="kb-note">{t('* (营收 − 韩国收入) / 营收；营业利润率 = 营业利润 / 营收。总收入中非本土部分是 FSTS 的近似指标。YG 按出口，SM 采用 2025 年报所列比较数，其余取 2024 年报。财年与地理口径请点公司名复核。','* (Sales − domestic) / sales, a proxy for foreign sales to total sales. Margin = operating profit / sales. YG uses exports. SM uses comparative figures in the FY2025 filing, others FY2024. Follow company names for source tables.')}</p></section>;
+ <p className="kb-note">{t('* (营收 − 韩国收入) / 营收；营业利润率 = 营业利润 / 营收。总收入中非本土部分是 FSTS 的近似指标。YG 按出口；其他企业按地区销售。2025 年报及比较栏，JYP 的 2023 年数据取上年年报。财年与地理口径请点公司名复核。','* (Sales − domestic) / sales, a proxy for foreign sales to total sales. Margin = operating profit / sales. YG uses exports. FY2025 statements and comparative columns; FY2024 filing for JYP’s 2023 figures. Follow company names for source tables.')}</p><p className="kb-note"><a href="https://kind.krx.co.kr/external/2025/03/17/000723/20250317003160/11011.htm" target="_blank" rel="noreferrer">JYP · KRX FY2024 ↗</a> · <a href="https://financialfilings.com/filings/jyp-entertainment-corporation/annual-report/2026/32972856/" target="_blank" rel="noreferrer">{t('JYP 2025 年报文本副本','JYP FY2025 · text mirror')} ↗</a></p></section>;
 }
 
 type Paper=typeof studies[number];

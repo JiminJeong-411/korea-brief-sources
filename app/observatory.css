@@ -56,3 +56,12 @@
  .kb .kb-box,.kb tr{break-inside:avoid}.kb h2{break-after:avoid}.kb-paper>p a[href^="http"]:after{content:' (' attr(href) ')';font-size:8pt}
  .kb-paper>small:before{content:'Korea Brief · '}
 }
+
+.kb-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:16px 0}
+.kb-compare>div{border-top:1px solid #ddd;padding-top:10px;break-inside:avoid}
+.kb-pair{display:grid;grid-template-columns:48px 1fr;align-items:center;font:12px/1.55 Arial,sans-serif;margin-top:10px}
+.kb-pair small{grid-row:span 2}
+.kb-pair span{display:flex;gap:6px;align-items:center}
+.kb-pair i{display:inline-block;height:7px;flex-shrink:0;background:#222}
+@media(max-width:680px){.kb-compare{grid-template-columns:minmax(0,1fr)}}
+@media print{.kb-pair{-webkit-print-color-adjust:exact;print-color-adjust:exact}.kb-paper .kb-box{break-inside:auto}}
