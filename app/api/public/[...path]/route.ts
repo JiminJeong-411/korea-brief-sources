@@ -1,4 +1,4 @@
-import {TREND_URL} from '../../../../lib/research/records';
+import {TREND_URL,relatedCompany} from '../../../../lib/research/records';
 import companyCatalog from '../../../../lib/research/companies.json';
 import {COMPANY_VERSION,DAILY_VERSION,companyURL,isNewsRecord,primaryRecord} from '../../../../lib/research/records';
 import {TimedCache} from '../../../../lib/research/cache';
@@ -114,14 +114,16 @@ export async function GET(request: Request) {
       status_label:'核心新闻源 · '+(f.purpose||'通过重要性与韩国关联两层筛选')
     }));
     const communities=communityCatalog.map((f:any)=>({id:f.id,name:f.name,homepage:f.homepage,country:'韩国',region:'east-asia',type:f.source_type||'社区参考',
-      status_label:(f.enabled?(f.adapter==='naver'?'需要管理员配置 Naver API · ':f.adapter==='youtube'?'需要管理员配置 YouTube Data API · ':'已配置采集 · '):'未启用 · ')+f.scope}));
+      status_label:(f.enabled?(['x','youtube','naver'].includes(f.adapter)?'条件信源 · ':'已配置采集 · '):'未启用 · ')+f.scope}));
     const companies=companyCatalog.map(c=>({id:'company-'+c.id,name:c.name,homepage:c.ir_url,country:'韩国',region:'east-asia',type:'企业公开披露',status_label:'DART结构化财务与重点公告；官网静态IR索引，附件不视为已读'}));
     return Response.json({sources:[...newsSources,...communities,...companies]}, {headers:{'Cache-Control':'no-store'}});
   }
-  if (url.pathname.endsWith('/data')) return Response.json({});
+  const analytics=url.pathname.endsWith('/data');
+  const before=analytics?url.searchParams.get('before'):null;
+  if(before && (!/^20\d{2}-\d{2}-\d{2}$/.test(before)||!Number.isFinite(Date.parse(before))||new Date(before).toISOString().slice(0,10)!==before))return Response.json({error:'INVALID_DATE'},{status:400});
   if (url.pathname.endsWith('/refresh')) return Response.json({success:true, mode:'read-latest', message:'重新读取已入库新闻；采集通过现有 pipeline 执行。'}, {headers:{'Cache-Control':'no-store'}});
 
-  const modeParam = url.pathname.endsWith('/daily')?'daily':url.pathname.endsWith('/companies')?'companies':url.searchParams.get('mode') || '';
+  const modeParam = analytics?'data':url.pathname.endsWith('/daily')?'daily':url.pathname.endsWith('/companies')?'companies':url.searchParams.get('mode') || '';
   const categoryParam = url.searchParams.get('category') || '';
   const regionParam = url.searchParams.get('region') || '';
   const qParam = url.searchParams.get('q') || '';
@@ -143,6 +145,11 @@ export async function GET(request: Request) {
     const tableName = "english_hot_news";
     const pageLimit=500;
     const params=new URLSearchParams({select:'*',order:'id.desc',limit:String(pageLimit)});
+    // Historical pages have their own bounded cache and an inclusive KST collection cutoff.
+    if(before){
+      params.set('created_at','lt.'+new Date(Date.parse(before+'T00:00:00+09:00')+86400000).toISOString());
+      params.set('order','created_at.desc,id.desc');
+    }
     const briefRequest=url.pathname.endsWith('/brief');
     if(briefRequest){const id=url.searchParams.get('id')||'';if(!/^[1-9]\d*$/.test(id))return Response.json({error:'INVALID_REPORT_ID'},{status:400});params.set('id','eq.'+id);params.set('limit','1');}
     if(modeParam==='companies')params.set('raw_url','in.('+companyCatalog.map(c=>JSON.stringify(companyURL(c.stock_code))).join(',')+')');
@@ -165,7 +172,7 @@ export async function GET(request: Request) {
       rawRecords.push(...rows);if(rows.length<pageLimit)break;
     }
       return rawRecords;};
-    const rawRecords=briefRequest?await loadRecords():await publicRowsCache.get([supabaseUrl,anonKey,['community','daily','companies'].includes(modeParam)?modeParam:'news'].join('|'),loadRecords,url.searchParams.get('fresh')==='1');
+    const rawRecords=briefRequest?await loadRecords():await publicRowsCache.get([supabaseUrl,anonKey,['community','daily','companies'].includes(modeParam)?modeParam:before?'data:'+before:'news'].join('|'),loadRecords,url.searchParams.get('fresh')==='1');
     if(modeParam==='companies'){
       const items=companyCatalog.map(c=>{
         const rows=rawRecords.filter(r=>r.raw_url===companyURL(c.stock_code));
@@ -187,7 +194,7 @@ export async function GET(request: Request) {
       if(!row?.deep_report||!isFeatured(assessment))return Response.json({error:'REPORT_UNAVAILABLE'},{status:404,headers:{'Cache-Control':'no-store'}});
       const date=primary?.published_at||row.created_at||'';
       return Response.json({id:row.id,type:'brief',state:'ai_draft',report_kind:'single_news_impact_note',editorial_verified:false,
-        title:plainText(row.translated_title||row.raw_title),date,summary:plainText(row.ai_summary),
+        title:plainText(row.translated_title||row.raw_title),date,summary:plainText(row.ai_summary),english:primary?.english||null,
         sources:[{ref:'1',title:plainText(row.raw_title),url:row.raw_url,source:row.source_site,published_at:date,content_kind:'rss_excerpt'}],
         body:{facts:[{text:plainText(primary?.excerpt).slice(0,800)||'原始片段不足，需阅读原文核对。',citations:['1']}],
           analysis:[{text:String(row.deep_report).slice(0,6000),citations:['1']}],strategic_implications:[],alternatives:['尚未完成多来源比较和替代解释检验。'],
@@ -201,7 +208,7 @@ export async function GET(request: Request) {
       const items=rawRecords.flatMap(r=>{
         const primary=sourceArticles(r.cluster_urls).find(x=>x.content_type==='community_digest');
         const c=primary?.community;
-        if(!c||!['community-20261027-v1','community-20261027-v2','community-20261028-v3'].includes(c.version)||!Array.isArray(c.themes)||(!c.themes.length&&!c.history?.length)||seen.has(r.raw_url))return [];
+        if(!c||!['community-20261027-v1','community-20261027-v2','community-20261028-v3','community-20261028-v4'].includes(c.version)||!Array.isArray(c.themes)||(!c.themes.length&&!c.history?.length)||seen.has(r.raw_url))return [];
         seen.add(r.raw_url);
         const age=Date.now()-Date.parse(c.observedAt);
         if(!Number.isFinite(age)||age < -3600000||([1,7,30].includes(days)&&age>days*86400000))return [];
@@ -268,6 +275,8 @@ export async function GET(request: Request) {
         summary: summary || '原文内容分析中...',
         ai_assisted: !!r.ai_summary || !!r.translated_title,
         content_kind: 'rss_excerpt',
+        title_en:plainText(primary?.english?.title||r.raw_title).slice(0,350),
+        summary_en:plainText(primary?.english?.summary||'').slice(0,650),
         originalTitle:plainText(r.raw_title),excerpt:evidenceText,event:readEvent(primary?.event),
         sources:mergeSourceLinks([{url:articleUrl,title:r.raw_title,source:r.source_site,published_at:primary?.published_at||null,coverage_kind:readEvent(primary?.event)?.coverageKind},...linkedSources,...(eventSourceMap.get(readEvent(primary?.event)?.id||'')||[]).filter(s=>!s.published_at||Math.abs(Date.parse(s.published_at)-Date.parse(date))<=72*3600000)]),
         intelligence: assessment,
@@ -297,6 +306,19 @@ export async function GET(request: Request) {
       &&['featured','stream','hot','research'].includes(modeParam);
     if(archive)windowRecords=formattedRecords.filter(r=>Date.parse(r.date)<=Date.parse(latest)&&Date.parse(r.date)>Date.parse(latest)-7*86400000);
     const eventRecords=clusterPublicArticles(windowRecords);
+    if(analytics){
+      const collected=rawRecords.map(r=>r.created_at).filter(Boolean).sort();
+      return Response.json({success:true,scanned:rawRecords.length,capped:rawRecords.length>=2000,
+        oldest:collected[0]||null,newest:collected.at(-1)||null,pending:pendingAssessment,version:SELECTION_VERSION,
+        items:eventRecords.map((r:any)=>({
+          id:r.id,title:r.title.slice(0,300),titleEn:r.title_en,date:r.date,basis:r.date_basis,category:r.category,
+          regions:r.regions,korea:r.intelligence.korea,importance:r.intelligence.importance,source:r.source,
+          url:r.url,articles:r.article_count,report:r.hasReport?r.report_id:null,
+          // Match against original headlines across the cluster, not inferred corporate exposure.
+          mentions:companyCatalog.filter(c=>relatedCompany([r.originalTitle,...r.sources.map((s:any)=>s.title)].join(' '),[c.name,c.name_ko,...c.aliases])).map(c=>c.id),
+          terms:[r.originalTitle,...r.sources.slice(0,4).map((s:any)=>s.title)].join(' ').slice(0,650)
+        }))},{headers:{'Cache-Control':'no-store'}});
+    }
     const regionCounts = Object.keys(REGION_RULES).map(id => ({id, count: eventRecords.filter(r => r.regions.includes(id)).length}));
     let finalRecords = eventRecords;
     if (categoryParam) {
@@ -310,7 +332,7 @@ export async function GET(request: Request) {
     }
     if (qParam) {
       const q = qParam.toLowerCase();
-      finalRecords = finalRecords.filter(r => String(r.search_text||r.title+' '+r.summary).toLowerCase().includes(q));
+      finalRecords = finalRecords.filter(r => String([r.search_text||r.title+' '+r.summary,r.title_en,r.summary_en,r.originalTitle].join(' ')).toLowerCase().includes(q));
     }
     if (kindParam === 'brief' || modeParam === 'research') finalRecords = finalRecords.filter(r => r.hasReport);
     const rankedRecords=finalRecords.filter(r=>isHot(r.intelligence)).slice().sort((a,b)=>b.intelligence.priority-a.intelligence.priority||String(b.date).localeCompare(String(a.date)));

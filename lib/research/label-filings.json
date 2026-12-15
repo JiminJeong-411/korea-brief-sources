@@ -1,0 +1,78 @@
+[
+  {
+    "company": "HYBE",
+    "url": "https://kind.krx.co.kr/external/2025/03/21/001310/20250321004898/11011.htm",
+    "divisor": 1000,
+    "years": [
+      {
+        "year": 2023,
+        "sales": 2178088,
+        "domestic": 788256,
+        "profit": 295643
+      },
+      {
+        "year": 2024,
+        "sales": 2255649,
+        "domestic": 759144,
+        "profit": 184045
+      }
+    ]
+  },
+  {
+    "company": "SM",
+    "url": "https://kind.krx.co.kr/external/2026/03/17/001063/20260317003895/11011.htm",
+    "divisor": 1000000,
+    "years": [
+      {
+        "year": 2023,
+        "sales": 961069717,
+        "domestic": 658627005,
+        "profit": 113463014
+      },
+      {
+        "year": 2024,
+        "sales": 989725343,
+        "domestic": 667035950,
+        "profit": 87296655
+      }
+    ]
+  },
+  {
+    "company": "JYP",
+    "url": "https://kind.krx.co.kr/external/2025/03/17/000723/20250317003160/11011.htm",
+    "divisor": 1000000,
+    "years": [
+      {
+        "year": 2023,
+        "sales": 566500543,
+        "domestic": 250854893,
+        "profit": 169443910
+      },
+      {
+        "year": 2024,
+        "sales": 601787883,
+        "domestic": 256008515,
+        "profit": 128262269
+      }
+    ]
+  },
+  {
+    "company": "YG",
+    "url": "https://kind.krx.co.kr/external/2025/03/20/002319/20250320009649/11011.htm",
+    "divisor": 1000,
+    "years": [
+      {
+        "year": 2023,
+        "sales": 569195,
+        "domestic": 299981,
+        "profit": 86932
+      },
+      {
+        "year": 2024,
+        "sales": 364949,
+        "domestic": 222968,
+        "profit": -20558
+      }
+    ]
+  }
+]

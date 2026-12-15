@@ -74,6 +74,22 @@
     ]
   },
   {
+    "id": "samsung-sdi",
+    "name": "三星SDI",
+    "name_ko": "삼성SDI",
+    "name_en": "Samsung SDI",
+    "stock_code": "006400",
+    "sector": "汽车与电池",
+    "ir_url": "https://www.samsungsdi.com/ir/stock/index.html",
+    "focus": "车用电池、储能与海外制造",
+    "aliases": [
+      "Samsung SDI",
+      "삼성SDI",
+      "삼성에스디아이",
+      "三星SDI"
+    ]
+  },
+  {
     "id": "samsung-bio",
     "name": "三星生物制剂",
     "name_ko": "삼성바이오로직스",
@@ -204,6 +220,22 @@
       "JYP Ent",
       "제이와이피",
       "JYP"
+    ]
+  },
+  {
+    "id": "yg",
+    "name": "YG Entertainment",
+    "name_ko": "와이지엔터테인먼트",
+    "name_en": "YG Entertainment",
+    "stock_code": "122870",
+    "sector": "文化与K-pop",
+    "ir_url": "https://www.ygfamily.com/en/ir/disclosure",
+    "focus": "艺人组合、全球巡演与授权",
+    "aliases": [
+      "YG Entertainment",
+      "와이지엔터테인먼트",
+      "YG엔터테인먼트",
+      "YG娱乐"
     ]
   },
   {

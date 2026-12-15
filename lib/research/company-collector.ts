@@ -92,7 +92,7 @@ export async function buildCompanySnapshot(company:any,mapping:any,previous:any,
    const periods=new Map<string,any>();
    for(const filing of fetched.all){const p=financialPeriod(filing.report_nm||'');if(p&&!periods.has(p.period))periods.set(p.period,{p,filing});}
    const financials:any[]=[];
-   for(const {p,filing} of [...periods.values()].sort((a,b)=>b.p.period.localeCompare(a.p.period)).slice(0,2)){
+   for(const {p,filing} of [...periods.values()].sort((a,b)=>b.p.period.localeCompare(a.p.period)).slice(0,6)){
     const cached=previous?.version===COMPANY_VERSION?previous?.financials?.find((f:any)=>f.period===p.period&&f.receipt===filing.rcept_no):null;
     if(cached){financials.push(cached);continue;}
     try{

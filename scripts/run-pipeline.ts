@@ -240,7 +240,7 @@ export async function executePipeline(){
       }else event.checked=true;
       if(event.anchorUrl!==singleEvent(url).anchorUrl)counts.events_linked++;
       const primary={event,editorial_version:ENTERTAINMENT_VERSION,editorial_focus:feed.focus||'',source:feed.name||new URL(url).hostname,url,title,excerpt,published_at:publishedAt,received_at:item.received||null,regions,
-        analysis_version:VERSION,score_scale:10,content_type:'news',source_country:feed.country||'',intelligence:analysis.intelligence};
+        english:analysis.english,analysis_version:VERSION,score_scale:10,content_type:'news',source_country:feed.country||'',intelligence:analysis.intelligence};
       const values:Record<string,any>={raw_title:title,translated_title:analysis.titleZh,raw_url:existing?.raw_url||url,
         source_site:feed.name||new URL(url).hostname,assigned_category:CATEGORY_LABELS[category],ai_score:analysis.score,
         ai_summary:analysis.summaryZh,deep_report:analysis.strategicReport||null,
@@ -331,10 +331,11 @@ export async function executePipeline(){
     if(!queue.length){process.exitCode=1;console.warn('::warning::本轮没有 RSS 候选，请检查信源状态');}
   }
 
-  if(!budget.reason&&!backfill&&!clusterOnly&&!skipCommunity&&!companiesOnly&&!dailyOnly){
+  if(!backfill&&!clusterOnly&&!skipCommunity&&!companiesOnly&&!dailyOnly){
     const sources=JSON.parse(fs.readFileSync(path.resolve(process.cwd(),'lib/research/community-sources.json'),'utf8'));
     for(const source of sources.filter((s:any)=>s.enabled&&s.adapter!=='reference')){
       try{
+        if(budget.reason&&source.adapter!=='x')continue;
         const samples=await collectCommunity(source);
         if(!samples.length){console.log(`社区 ${source.name}：没有可用样本`);continue;}
         const existing=(await db.execute(sql`SELECT * FROM public.english_hot_news WHERE raw_url=${source.homepage} LIMIT 1`)).rows[0] as any;

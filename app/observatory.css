@@ -1,0 +1,58 @@
+.brief-sidebar nav>div>button{padding-block:9px}
+.brief-sidebar nav .nav-caption{margin:20px 14px 8px}
+.sidebar-bottom{padding-top:14px}
+.workspace-tools .kb-lang{border:1px solid #ddd;border-radius:20px;color:#333;padding:7px 11px;white-space:nowrap;font-size:12px}
+.kb{color:#222;font-size:14px;line-height:1.75;min-width:0;overflow-wrap:anywhere}
+.kb a,.kb-link{text-decoration:underline;text-decoration-color:#bbb;text-underline-offset:4px;color:#242424}
+.kb a:hover,.kb-link:hover{text-decoration-color:#111}
+.kb h1,.kb h2,.kb h3{font-weight:650;letter-spacing:-.025em;line-height:1.45;margin:12px 0}
+.kb h1{font-size:clamp(25px,3.2vw,38px);letter-spacing:-.04em}
+.kb h2{font-size:19px}.kb h3{font-size:15px}
+.kb h2 a{color:#151515;text-decoration:none}
+.kb h2 a:hover{text-decoration:underline}
+.kb p{margin:10px 0 15px;color:#454545}
+.kb small,.kb .kb-note,.kb-line span{color:#686868;font-size:12px;line-height:1.75}
+.kb small{letter-spacing:.035em}
+.kb-box,.kb-paper{display:block;border:1px solid #e2e2e2;border-radius:9px;background:#fff;margin:16px 0;padding:clamp(16px,2.6vw,30px);min-width:0;text-align:left}
+.kb-grid,.kb-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:18px 0}
+.kb-grid>.kb-box{margin:0}
+.kb-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kb-stats>div{border-top:1px solid #222;padding:12px 2px}
+.kb-stats strong{display:block;font-size:28px;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.kb-row,.kb-pills{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:12px 0}
+.kb-row{justify-content:space-between}
+.kb-pills button,.kb-pills a,.kb-btn,.kb select,.kb input:not([type=checkbox]),.kb textarea{border-radius:6px;background:white;padding:8px 12px;color:#222;border:1px solid #ddd;line-height:1.5;font-size:13px;max-width:100%;text-decoration:none}
+.kb-pills span,.kb-pills label{font-size:13px}
+.kb-pills button[aria-pressed=true],.kb-btn:hover,.kb-pills button:hover,.kb-pills a:hover{background:#222;color:#fff;border-color:#222}
+.kb button:disabled{opacity:.45;cursor:default}
+.kb textarea{width:100%;line-height:1.8;font-size:15px;resize:vertical}
+.kb details{margin:16px 0 4px;border-top:1px solid #eee;padding-top:12px}
+.kb summary{cursor:pointer;font-size:13px}
+.kb-line{display:grid;gap:3px;border-bottom:1px solid #eee;padding:14px 0}
+.kb-line a{font-size:15px}
+.kb-path{list-style:none;border-left:1px solid #bbb;padding-left:16px;margin:18px 0 18px 4px;font-size:13px}
+.kb-path li{position:relative;margin:11px 0}.kb-path li:before{content:'';position:absolute;top:8px;left:-20px;width:7px;height:7px;background:#222;border-radius:50%}
+.kb-path time{display:inline-block;color:#777;min-width:100px}
+.kb-scroll{overflow-x:auto;max-width:100%}
+.kb table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kb th,.kb td{text-align:right;padding:10px;border-bottom:1px solid #eee}
+.kb th:first-child,.kb td:first-child{text-align:left}
+.kb th{color:#666;background:#fafafa;font-weight:500}
+.kb-meter{display:inline-block;vertical-align:middle;width:54px;height:6px;background:#eee;margin-right:8px}
+.kb-meter i{display:block;height:6px;background:#242424}
+.kb-paper{max-width:910px;margin:20px auto;padding:clamp(18px,5vw,68px);font-size:16px;line-height:1.95}
+.kb-paper .kb-lead{font-size:19px;color:#555;padding-bottom:20px;border-bottom:1px solid #ddd}
+.kb-paper h2{margin-top:30px}
+.kb-paper .kb-box{padding:15px;margin:28px 0;background:#fafafa}
+.kb-paper .kb-box h2{margin:0}
+.kb blockquote{border-left:2px solid #ccc;margin:14px 0;padding-left:18px;font-size:13px}
+.kb button:focus-visible,.kb a:focus-visible,.kb-lang:focus-visible{outline:2px solid #222;outline-offset:3px}
+@media(max-width:950px){.kb-grid{grid-template-columns:minmax(0,1fr)}.kb-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-tools{gap:8px;min-width:0}.kb-paper{font-size:15px}.kb .kb-box{padding:16px}.workspace-tools .mono-search{min-width:0}}
+@media print{
+ .brief-sidebar,.workspace-header,.page-intro,.workspace-footer,.kb-screen,.kb-btn{display:none!important}
+ .brief-workspace,.workspace-main{margin:0!important;padding:0!important;width:100%!important}
+ .kb-paper,.kb-box{border:none;background:white;padding:0;margin:0}
+ .kb-paper{font-size:11pt}.kb-scroll{overflow:visible}.kb table{font-size:9pt}.kb th,.kb td{padding:4px}
+ .kb .kb-box,.kb tr{break-inside:avoid}.kb h2{break-after:avoid}.kb-paper>p a[href^="http"]:after{content:' (' attr(href) ')';font-size:8pt}
+ .kb-paper>small:before{content:'Korea Brief · '}
+}

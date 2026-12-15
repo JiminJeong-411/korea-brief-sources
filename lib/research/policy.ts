@@ -1,0 +1,28 @@
+// Dated primary-source milestones. A headline match never updates legal status.
+export const policies=[
+ {id:'culture',sector:'culture',area:'KR',zh:'韩国国际文化政策推进战略',en:'Korea’s international cultural policy strategy',
+  steps:[['2024-05-23','战略公布','Strategy announced'],['2024-05-27','英文说明发布','English release']],
+  source:'MCST',url:'https://www.mcst.go.kr/english/policy/pressView.jsp?pSeq=418',
+  question:['海外推广能否从一次性活动转向本地发行和长期运营？核对当地合作方及续约情况。','Do promotional events develop into local distribution? Check partners and contract renewals.'],
+  terms:/MCST|文体部|文化体育观光部|文化政策|문화체육관광부|문체부|cultural policy/i},
+ {id:'ai',sector:'platforms',area:'KR',zh:'韩国人工智能基本法',en:'Korea’s AI Basic Act',
+  steps:[['2025-11-12','施行令草案预告','Draft decree notice'],['2026-01-20','施行令获内阁批准','Cabinet approval'],['2026-01-22','法律与施行令生效','Act and decree in force']],
+  source:'MSIT',url:'https://www.msit.go.kr/eng/bbs/view.do?bbsSeqNo=42&mId=4&mPid=2&nttSeqNo=1214&sCode=eng',
+  question:['哪些服务需要改变告知流程？对照产品更新和企业披露，核对实施成本。','Which services change user notices? Check releases and filings for implementation costs.'],
+  terms:/AI基本法|人工智能基本法|AI Basic Act|AI기본법|인공지능\s*기본법/i},
+ {id:'autos',sector:'cars',area:'US · KR',zh:'美韩贸易安排：汽车及零部件',en:'US–Korea trade measures on vehicles and parts',
+  steps:[['2025-11-01','通知所列汽车条款适用起点','Vehicle provisions apply from'],['2025-11-13','双方联合事实清单','Joint fact sheet'],['2025-12-04','实施通知刊发','Implementation notice published']],
+  source:'Federal Register · 2025-21940',url:'https://www.govinfo.gov/content/pkg/FR-2025-12-04/pdf/2025-21940.pdf',
+  question:['关税成本是否改变生产地与定价？按原产地比较同类车型，排除汇率和需求变化。','Do tariffs change sourcing or pricing? Match models by origin and check currency and demand.'],
+  terms:/关税|tariffs?|관세/i},
+ {id:'chips',sector:'chips',area:'EU',zh:'欧洲芯片法案',en:'European Chips Act',
+  steps:[['2023-07-25','理事会批准','Council approval'],['2023-09-21','生效','Entry into force'],['2026-06','2.0 提案（单独程序）','2.0 proposal · separate process']],
+  source:'European Commission',url:'https://digital-strategy.ec.europa.eu/en/policies/european-chips-act',
+  question:['观察研发合作、项目选址和实际资本开支，区分投资意向与开工。','Compare announced partnerships and site choices with capital spending and construction.'],
+  terms:/Chips Act|芯片法案|반도체법/i},
+ {id:'batteries',sector:'batteries',area:'EU',zh:'欧盟电池与废电池法规',en:'EU batteries and waste batteries regulation',
+  steps:[['2023-07-12','法规签署日期','Date of regulation'],['2023-08-17','生效，义务分阶段适用','Entry into force · phased application']],
+  source:'EUR-Lex · 2023/1542',url:'https://eur-lex.europa.eu/eli/reg/2023/1542/oj/eng',
+  question:['能否从供应商披露找到溯源、回收和认证成本的证据？按电池类型核对适用日期。','Check supplier disclosures for traceability, recycling and certification costs. Check dates by battery type.'],
+  terms:/2023\/1542|battery passport|电池护照|电池法|배터리법|battery regulation/i}
+];

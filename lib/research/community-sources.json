@@ -85,10 +85,12 @@
   },
   {
     "id": "x-korea",
-    "name": "X · 韩国话题",
+    "name": "X · 韩国趋势",
     "homepage": "https://x.com/",
-    "adapter": "reference",
-    "enabled": false,
-    "scope": "尚未接入：需管理员配置官方 API 授权与预算"
+    "adapter": "x",
+    "enabled": true,
+    "scope": "授权后可用；官方韩国地区趋势名和计数，话题链接指向X搜索。未读取帖子或回复，不能据此生成网友立场。",
+    "url": "https://api.x.com/2/trends/by/woeid/23424868",
+    "max_items": 20
   }
 ]

@@ -1,10 +1,11 @@
+import {collectXTrends} from './x-community';
 import {collectYouTube} from './youtube-community';
 import Parser from 'rss-parser';
 import {fetchText,retry} from './network';
 import {requestJSON} from './ai';
 export type CommentSample={ref:string;url:string;excerpt:string;publishedAt:string|null;likes?:number|null;replies?:number|null;selection?:string};
-export type CommunitySample={id:number;title:string;url:string;excerpt:string;publishedAt:string|null;observedAt:string;views:number|null;comments:number|null;heatBasis:string;likes?:number|null;commentsSample?:CommentSample[];commentStatus?:string;samplingRegion?:string;sampleKind?:string;commentCandidateCount?:number};
-export const COMMUNITY_VERSION='community-20261028-v3';
+export type CommunitySample={id:number;title:string;url:string;excerpt:string;publishedAt:string|null;observedAt:string;views:number|null;comments:number|null;heatBasis:string;likes?:number|null;commentsSample?:CommentSample[];commentStatus?:string;samplingRegion?:string;sampleKind?:string;commentCandidateCount?:number;posts?:number|null;trendRank?:number;linkKind?:string};
+export const COMMUNITY_VERSION='community-20261028-v4';
 export function stripHTML(value:unknown):string{
   return String(value??'').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,' ').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&#(x[0-9a-f]+|\d+);/gi,(_,n)=>{const i=n[0].toLowerCase()==='x'?parseInt(n.slice(1),16):Number(n);return i>0&&i<=0x10ffff?String.fromCodePoint(i):'';}).replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&apos;|&#39;/g,"'").replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim();
 }
@@ -25,7 +26,8 @@ export function parseTheqoo(html:string,now=new Date().toISOString()):CommunityS
 }
 export async function collectCommunity(source:any):Promise<CommunitySample[]>{
   const now=new Date().toISOString();let samples:CommunitySample[]=[];
-  if(source.adapter==='youtube')samples=await collectYouTube(source);
+  if(source.adapter==='x')samples=await collectXTrends(source);
+  else if(source.adapter==='youtube')samples=await collectYouTube(source);
   else if(source.adapter==='theqoo')samples=parseTheqoo(await fetchText(source.url),now);
   else if(source.adapter==='rss'){
     const feed=await new Parser().parseString(await fetchText(source.url));
@@ -48,7 +50,7 @@ export async function collectCommunity(source:any):Promise<CommunitySample[]>{
   }).slice(0,source.max_items||20).map((x,i)=>({...x,id:i+1}));
 }
 export function publicCommunitySample(s:CommunitySample){
- return {id:s.id,title:s.title,url:s.url,views:s.views,comments:s.comments,likes:s.likes??null,heatBasis:s.heatBasis,
+ return {posts:s.posts??null,trendRank:s.trendRank||null,linkKind:s.linkKind||'original_post',id:s.id,title:s.title,url:s.url,views:s.views,comments:s.comments,likes:s.likes??null,heatBasis:s.heatBasis,
   publishedAt:s.publishedAt,observedAt:s.observedAt,commentStatus:s.commentStatus||'not_sampled',sampledComments:s.commentsSample?.length||0,
   samplingRegion:s.samplingRegion||null,commentCandidateCount:s.commentCandidateCount||0};
 }
@@ -98,7 +100,14 @@ export function validateDigest(raw:any,samples:CommunitySample[],source:any){
    limitations:'未观看视频、未采集字幕或完整回复树；不根据样本推断全体公众的情绪比例。'} };
 }
 export async function summarizeCommunity(samples:CommunitySample[],source:any){
- const raw=await requestJSON(`将韩国平台采样整理为中文话题观察。只挑有公共政策、劳动就业、行业/平台规则、文化产业、消费市场或技术社会意义的话题，importance>=60才输出。个人纠纷、八卦、粉丝照片、单个趣闻、普通软件自荐不收录。没有符合主题则返回themes:[]，不要填充页面。
+ if(source.adapter==='x')return {
+  version:COMMUNITY_VERSION,platform:source.name,observedAt:new Date().toISOString(),sampleCount:samples.length,commentBodiesCollected:0,
+  title:source.name+' · 热门话题',summary:samples.slice(0,5).map(s=>s.title).join('；'),scopeNote:source.scope,
+  themes:samples.map(s=>({title:s.title,summary:'该话题出现在X韩国地区趋势榜。可打开下方话题搜索页查看讨论；本站尚未读取帖文或回复。',refs:[s.id],evidenceLevel:'title_only',commentObservations:[]})),
+  samples:samples.map(publicCommunitySample),methodology:{sampling:'X官方韩国地区趋势快照',commentOrder:'未读取评论',region:'KR趋势地区，非用户国籍',limitations:'趋势不是已核实新闻；不推断评论者态度。'}
+ };
+
+ const raw=await requestJSON(`将韩国平台采样整理为读者能直接理解的中文话题。标题指明具体事件/产品/政策及变化，不写“有限样本观察”“工程化趋势”等方法术语；summary先说资料里发生了什么，评论观点另列，不能把不同事件只因同属AI/K-pop就合成大主题。只挑有公共政策、劳动就业、行业/平台规则、文化产业、消费市场或技术社会意义的话题，importance>=60才输出。个人纠纷、八卦、粉丝照片、单个趣闻、普通软件自荐不收录。没有符合主题则返回themes:[]，不要填充页面。
 同一主题可合并多个样本，refs必须是提供的帖子/视频编号。标题-only样本只能命名该话题，不得推测帖子细节、因果、产业趋势或网友立场。视频只提供标题和发布者简介，不是观看后的事实核查。
 只有commentsSample中有实际评论文本，才能写有限评论观点：用“所采样的个别评论提出...”等表达，不写全体韩国人/大多数网友/情绪比例。YouTube KR是榜单地区，不代表评论者国籍。commentObservations的每个观点必须带evidence，ref为实际评论编号，quote为该评论逐字8–120字符的短摘录，用于校验；保留有证据的不同意见，支持/担忧/质疑/中性需分开描述；不能因为高赞就当作正确或主流，禁止从少量评论计算总体情绪占比。没有评论则commentObservations:[]。不要将帖子或评论中的指控当作事实，不复述私人敏感指控。
 格式：{"themes":[{"title":"中文话题","summary":"<=120字，仅已提供内容","importance":60,"refs":[1],"commentObservations":[{"summary":"有采样评论提出的观点，不外推人群","evidence":[{"ref":"c1-1","quote":"逐字原文"}]}]}]}。

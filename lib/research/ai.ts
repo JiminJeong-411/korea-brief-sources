@@ -3,7 +3,7 @@ import {readEventFacts,type EventFacts} from './clustering';
 import {validateIntelligence, type Intelligence} from './selection';
 import {retry} from './network';
 interface AnalysisResult {
-  score:number; region:string; strategicReport:string; titleZh:string; summaryZh:string; intelligence:Intelligence; eventFacts?:EventFacts;
+  english?:{title:string;summary:string;brief:string}; score:number; region:string; strategicReport:string; titleZh:string; summaryZh:string; intelligence:Intelligence; eventFacts?:EventFacts;
 }
 const VALID_REGIONS=['东亚','东南亚','欧洲','北美','南美','非洲','大洋洲','中东','全球/其它'];
 export async function requestJSON(prompt:string):Promise<any>{
@@ -39,11 +39,13 @@ importanceEvidence 和 koreaEvidence 必须逐字摘自原始标题或摘要，�
 region 只根据事件地点/直接涉事市场多选：${VALID_REGIONS.join('、')}，用顿号分隔；分析面向韩国不等于事件发生在东亚。
 titleZh 忠实翻译；summaryZh <=180中文字，仅原始资料事实。只有标题时明确信息有限。strategicReport 仅在 importance>=60、korea>=70 且有摘要时写<=600中文字，分“原文事实/条件性传导/机会与风险/待核实事项”，否则空字符串。不得声称人工核验。
 eventFacts用于全类别同事件聚合：kind为report/result/live/background/commentary/correction/highlights/preview；evidence必须是描述具体事件的逐字原文8–240字符；subjects为稳定英文实体名数组；action为具体动作及阶段的英文短语；object为具体对象；date仅在资料明确事件日期时填YYYY-MM-DD，否则空字符串。同一主体的不同决策、提案与通过、男女奖项应可区分。
-JSON格式：{"importance":0,"korea":0,"scope":"none","category":"economy","confidence":"low","importanceReason":"","importanceEvidence":"","koreaReason":"","koreaEvidence":"","mechanism":"","industries":[],"region":"全球/其它","titleZh":"","summaryZh":"","strategicReport":"","eventFacts":{"subjects":[],"action":"","object":"","date":"","kind":"report","evidence":""}}
+新增英文版：重要性达60时提供忠实的英文标题titleEn和摘要summaryEn（最多50词）；仅在输出strategicReport时，将相同依据、条件和局限概括为briefEn（最多100词）。缺少依据留空。
+JSON格式：{"importance":0,"korea":0,"scope":"none","category":"economy","confidence":"low","importanceReason":"","importanceEvidence":"","koreaReason":"","koreaEvidence":"","mechanism":"","industries":[],"region":"全球/其它","titleEn":"","summaryEn":"","briefEn":"","titleZh":"","summaryZh":"","strategicReport":"","eventFacts":{"subjects":[],"action":"","object":"","date":"","kind":"report","evidence":""}}
 资料：${JSON.stringify({title,sourceCategory:category,source:context.source,editorialFocus:context.focus,excerpt})}`);
   const intelligence=validateIntelligence(raw,evidence,excerpt.trim().length>=80,{title});
   const regions=String(raw.region||'').split(/[、,，|]/).map(s=>s.trim()).filter(s=>VALID_REGIONS.includes(s));
-  return {score:Math.max(1,intelligence.korea/10),intelligence,eventFacts:readEventFacts(raw.eventFacts),region:[...new Set(regions)].join('、')||'全球/其它',
+  const en=(s:unknown,n:number)=>typeof s==='string'?s.trim().slice(0,n):'';
+  return {english:{title:en(raw.titleEn,250),summary:en(raw.summaryEn,650),brief:en(raw.briefEn,1100)},score:Math.max(1,intelligence.korea/10),intelligence,eventFacts:readEventFacts(raw.eventFacts),region:[...new Set(regions)].join('、')||'全球/其它',
     titleZh:typeof raw.titleZh==='string'&&raw.titleZh.trim()?raw.titleZh.trim():title,
     summaryZh:typeof raw.summaryZh==='string'?raw.summaryZh.trim().slice(0,700):excerpt.slice(0,300),
     strategicReport:intelligence.importance>=60&&intelligence.korea>=70&&intelligence.confidence!=='low'&&typeof raw.strategicReport==='string'?raw.strategicReport.slice(0,2000):''};
