@@ -101,7 +101,9 @@ export function clusterPublicArticles(rows:ClusterArticle[]):ClusterArticle[]{
     const dates=members.map(r=>r.date).filter(d=>Number.isFinite(Date.parse(d))).sort();
     const newest=members.find(r=>r.date===dates.at(-1))||representative;
     return {...representative,id:stableId,report_id:representative.id,event_id:members.find(m=>m.event)?.event?.id||'news-'+members[0].id,
-      topics:[...new Set(members.flatMap(r=>r.topics||[]))],editorial_priority:Math.max(0,...members.map(r=>r.editorial_priority||0)),regions:[...new Set(members.flatMap(r=>r.regions||[]))],date:dates.at(-1)||representative.date,date_basis:newest.date_basis||'published',published_at:newest.published_at||null,collected_at:newest.collected_at||null,first_reported_at:dates[0]||'',
+      topics:[...new Set(members.flatMap(r=>r.topics||[]))],editorial_priority:Math.max(0,...members.map(r=>r.editorial_priority||0)),
+      // Geography follows the story on the card, not a background piece in its source drawer.
+      regions:representative.regions||[],date:dates.at(-1)||representative.date,date_basis:newest.date_basis||'published',published_at:newest.published_at||null,collected_at:newest.collected_at||null,first_reported_at:dates[0]||'',
       sources,source_count:sourceCount,article_count:sources.length,member_count:members.length,
       related_coverage_count:contextCount,
       coverage_notes:contextCount?'包含同一事件的背景、评论或典礼实况；不把相关内容当作相同事实的独立证明。':'',

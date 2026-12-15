@@ -23,6 +23,7 @@ jobs:
       - run: node scripts/check-korean-feeds.mjs
       - run: node --import tsx tests/study-dashboard.mjs
       - run: node --import tsx tests/observatory.mjs
+      - run: node --import tsx tests/regions.mjs
       - run: node --import tsx tests/ingest-resilience.mjs
       - name: Check research components and shared types
         run: |

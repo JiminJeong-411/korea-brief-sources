@@ -3,7 +3,7 @@ import {fetchFeed,validationRecord} from './feed-validation.mjs';
 import {audit,config,focus,lock,now,record,records,save,setConfig,settings} from './cloud';
 import {canonical,related} from './domain.mjs';
 import {validateDigest} from './news-domain.mjs';
-import {CATEGORIES,REGIONS,SCORE_DIMENSIONS,inferRegions,normalizeCategory,validRegions,validateAssessment} from './strategy-domain.mjs';
+import {CATEGORIES,REGIONS,SCORE_DIMENSIONS,inferRegions,normalizeCategory,validateAssessment} from './strategy-domain.mjs';
 import {modelJSON} from './ai';
 import {configuredFeeds} from './feed-config';
 import {addArticle,generate,sha} from './pipeline';
@@ -11,7 +11,7 @@ export async function publishIndex(p:any){
  const url=canonical(p.url),id='news-'+(await sha(url)).slice(0,24),old=await record(id);
  if(old?.data.hidden)return id;
  const d={...p,...old?.data,url,source:p.source,category:p.category,language:p.language,published_at:p.published_at,content:p.content,content_kind:p.content_kind,fetched_at:now()};
- if(!d.region_basis){d.regions=inferRegions(p.title+' '+p.content);d.region_basis='keyword';}
+ if(!d.region_basis){d.regions=inferRegions(p.title,'',p.content);d.region_basis='keyword';}
  if(!d.category_id)d.category_id=normalizeCategory(p.category);
  await save({id,type:'news',state:old?.state||'published',title:p.title,topic:(p.topic_ids||related(p.title+' '+p.content))[0]||'',published_at:p.published_at,data:d});return id;
 }
@@ -56,7 +56,7 @@ export async function digestNews(actor:string){
   for(const x of result.body.articles){const original=input.find(a=>a.id===x.id)!;if(!Array.isArray(x.regions)||x.regions.length>8||x.regions.some((r:any)=>!REGIONS.some(v=>v.id===r))||!CATEGORIES.some(c=>c.id===x.category_id))throw Error('地区或分类无效');assessed.set(x.id,validateAssessment(x.assessment,original));}
   const assignments=new Map<string,any>();
   for(const e of result.body.events){const id='event-'+(await sha(e.article_ids.slice().sort().join(','))).slice(0,20);for(const aid of e.article_ids)assignments.set(aid,{event_id:id,event_title:e.title});}
-  for(const x of result.body.articles){const r=(await record(x.id))!,publish=s.publish_summaries!==false;await save({...r,state:r.data.hidden?'private':publish?'published':'draft',data:{...r.data,title_zh:x.title_zh,summary_zh:x.summary_zh,regions:validRegions(x.regions),region_basis:'ai',category_id:x.category_id,relevance:assessed.get(x.id),...assignments.get(x.id),processed_at:now(),provider:result.provider,model:result.model}});}
+  for(const x of result.body.articles){const r=(await record(x.id))!,publish=s.publish_summaries!==false;await save({...r,state:r.data.hidden?'private':publish?'published':'draft',data:{...r.data,title_zh:x.title_zh,summary_zh:x.summary_zh,regions:inferRegions(r.title,x.title_zh,r.data.content),region_basis:'event',category_id:x.category_id,relevance:assessed.get(x.id),...assignments.get(x.id),processed_at:now(),provider:result.provider,model:result.model}});}
   await save({id:jid,type:'job',state:'done',title:'已评估 '+batch.length+' 条全球新闻',data:{logs:['处理 '+batch.length+' 条，剩余 '+Math.max(0,pending.length-batch.length)+' 条',s.publish_summaries!==false?'摘要与相关性评估按设置公开':'摘要已存为待发布'],usage:result.usage,prompt_version:'strategy-v1'}});
   await audit('news-digest',jid,actor);return {processed:batch.length,remaining:Math.max(0,pending.length-batch.length)};
  }catch(e:any){await save({id:jid,type:'job',state:'failed',title:'AI 新闻评估失败',data:{error:e.message}});throw e;}finally{await release();}
@@ -71,6 +71,6 @@ export async function eventReport(id:string,actor:string){
 export async function selectedNewsReport(p:any,actor:string){
  const ids=[...new Set(p.news_ids as string[])];if(ids.length<2||ids.length>8)throw Error('请选择2—8条新闻');
  const input=await Promise.all(ids.map(id=>record(id)));if(input.some(r=>!r||r.type!=='news'||String(r.data.content||'').length<80))throw Error('选中新闻缺少实际内容');
- const article_ids=[];for(const r of input){const a=await addArticle({...r!.data,regions:r!.data.regions||inferRegions(r!.title+' '+r!.data.content)});article_ids.push(a.id);}
+ const article_ids=[];for(const r of input){const a=await addArticle({...r!.data,regions:inferRegions(r!.title,r!.data.title_zh,r!.data.content)});article_ids.push(a.id);}
  const f=await focus();return generate({kind:'news',event_id:p.event_id,article_ids,question:String(p.question||'基于这些报道，分析全球变化通过什么机制影响韩国企业，并给出有条件的战略观察与行动选项。')+'\n重点关注（不等于已证实参与事件）：'+JSON.stringify(f)},actor);
 }

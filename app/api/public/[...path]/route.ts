@@ -1,3 +1,4 @@
+import {eventRegions,REGION_IDS,regionId} from '../../../../lib/research/regions.mjs';
 import {STUDY_URL,TREND_URL,relatedCompany} from '../../../../lib/research/records';
 import companyCatalog from '../../../../lib/research/companies.json';
 import {COMPANY_VERSION,DAILY_VERSION,companyURL,isNewsRecord,primaryRecord} from '../../../../lib/research/records';
@@ -17,22 +18,8 @@ const CATEGORY_LABELS: Record<string, string> = {
   economy: '经济', politics: '政治', society: '社会',
   entertainment: '娱乐', technology: '科技', sports: '体育'
 };
-const REGION_RULES: Record<string, string[]> = {
-  'east-asia': ['east-asia','east asia','东亚','东北亚','韩国','朝鲜','中国','日本','台湾','香港','蒙古','korea','korean','china','chinese','japan','japanese','taiwan','hong kong','mongolia','한국','중국','일본'],
-  'southeast-asia': ['southeast-asia','southeast asia','south-east asia','东南亚','东盟','新加坡','越南','印尼','印度尼西亚','马来西亚','泰国','菲律宾','缅甸','柬埔寨','老挝','文莱','东帝汶','asean','singapore','vietnam','indonesia','malaysia','thailand','philippines','myanmar','cambodia','laos','brunei','timor-leste','베트남','인도네시아'],
-  europe: ['europe','european','欧洲','欧盟','英国','德国','法国','意大利','西班牙','荷兰','瑞典','挪威','波兰','乌克兰','俄罗斯','united kingdom','britain','british','germany','german','france','french','italy','spain','netherlands','sweden','norway','poland','ukraine','russia','유럽'],
-  'north-america': ['north-america','north america','north american','北美','美国','美联储','加拿大','墨西哥','united states','u.s.','usa','american','canada','canadian','mexico','mexican','federal reserve','미국','캐나다'],
-  'south-america': ['south-america','south america','south american','南美','巴西','阿根廷','智利','秘鲁','哥伦比亚','乌拉圭','巴拉圭','厄瓜多尔','委内瑞拉','玻利维亚','brazil','brazilian','argentina','chile','peru','colombia','uruguay','paraguay','ecuador','venezuela','bolivia'],
-  africa: ['africa','african','非洲','南非','尼日利亚','肯尼亚','加纳','埃及','摩洛哥','阿尔及利亚','埃塞俄比亚','nigeria','kenya','ghana','egypt','morocco','algeria','ethiopia','south africa'],
-  oceania: ['oceania','大洋洲','澳大利亚','澳洲','新西兰','斐济','巴布亚新几内亚','australia','australian','new zealand','fiji','papua new guinea','호주'],
-  'middle-east': ['middle-east','middle east','中东','沙特','阿联酋','以色列','伊朗','伊拉克','卡塔尔','土耳其','黎巴嫩','约旦','阿曼','科威特','巴林','也门','saudi','united arab emirates','uae','israel','iran','iraq','qatar','turkey','turkiye','lebanon','jordan','oman','kuwait','bahrain','yemen']
-};
 function plainText(value: unknown): string {
   return String(value ?? '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&#39;|&apos;/g,"'").replace(/&quot;/g,'"').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim();
-}
-function exactTerm(text: string, term: string): boolean {
-  if (!/^[a-z]/i.test(term)) return text.includes(term);
-  return new RegExp('(^|[^a-z])'+term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'([^a-z]|$)','i').test(text);
 }
 function normalizeCategory(value: unknown): string {
   const s=plainText(value).toLowerCase();
@@ -63,25 +50,6 @@ function classifyCategory(title: string, summary: string, sourceCategory: unknow
   }
   const best=Object.keys(scores).sort((a,b)=>scores[b]-scores[a])[0];
   return scores[best]>=4?best:seed;
-}
-function getValidRegionIds(value: unknown, text: string): string[] {
-  let values: unknown[]=Array.isArray(value)?value:[];
-  if(typeof value==='string') {
-    try {const parsed=JSON.parse(value);values=Array.isArray(parsed)?parsed:value.split(/[,，、;；|/]+/);} catch {values=value.split(/[,，、;；|/]+/);}
-  }
-  const codes: Record<string,string>={kr:'east-asia',kp:'east-asia',cn:'east-asia',jp:'east-asia',tw:'east-asia',hk:'east-asia',us:'north-america',ca:'north-america',mx:'north-america',eu:'europe',uk:'europe',ru:'europe',sg:'southeast-asia',vn:'southeast-asia',au:'oceania',nz:'oceania',br:'south-america'};
-  const result=new Set<string>();
-  for(const raw of values) {
-    const s=plainText(raw).toLowerCase();
-    if(codes[s]) result.add(codes[s]);
-    for(const [id,terms] of Object.entries(REGION_RULES)) if(terms.includes(s)) result.add(id);
-  }
-  const s=plainText(text).toLowerCase();
-  for(const [id,terms] of Object.entries(REGION_RULES)) {
-    const candidate=id==='north-america'?s.replace(/\b(?:south|central|latin) america(?:n)?\b/g,''):s;
-    if(terms.some(term=>exactTerm(candidate,term))) result.add(id);
-  }
-  return Object.keys(REGION_RULES).filter(id=>result.has(id));
 }
 function cleanArticleUrl(value: unknown): string {
   try {
@@ -260,7 +228,7 @@ export async function GET(request: Request) {
       const publishedAt=Number.isFinite(Date.parse(publication||''))?new Date(publication).toISOString():null;
       const dateCandidate = publishedAt || primary?.received_at || r.created_at || '';
       const date = Number.isFinite(Date.parse(dateCandidate)) ? new Date(dateCandidate).toISOString() : '';
-      const mappedRegions = getValidRegionIds(r.region || primary?.regions, headline + ' ' + evidenceText);
+      const mappedRegions = eventRegions(plainText(r.raw_title),title,evidenceText);
       const numericScore = assessment.korea;
       const assessed = numericScore !== null;
       const dimensions: Record<string, number | null> = {};
@@ -324,7 +292,7 @@ export async function GET(request: Request) {
           terms:[r.originalTitle,...r.sources.slice(0,4).map((s:any)=>s.title)].join(' ').slice(0,650)
         }))},{headers:{'Cache-Control':'no-store'}});
     }
-    const regionCounts = Object.keys(REGION_RULES).map(id => ({id, count: eventRecords.filter(r => r.regions.includes(id)).length}));
+    const regionCounts = REGION_IDS.map(id => ({id, count: eventRecords.filter(r => r.regions.includes(id)).length}));
     let finalRecords = eventRecords;
     if (categoryParam) {
       const category = normalizeCategory(categoryParam);
@@ -332,7 +300,7 @@ export async function GET(request: Request) {
       if(category==='entertainment')finalRecords.sort((a,b)=>(b.editorial_priority||0)-(a.editorial_priority||0)||String(b.date).localeCompare(String(a.date)));
     }
     if (regionParam) {
-      const region = Object.keys(REGION_RULES).includes(regionParam) ? regionParam : getValidRegionIds(regionParam, '')[0];
+      const region = regionId(regionParam);
       finalRecords = finalRecords.filter(r => regionParam === 'other' ? r.regions.length === 0 : !!region && r.regions.includes(region));
     }
     if (qParam) {

@@ -35,6 +35,7 @@ export async function updateStudies(events:Signal[],firms:any[],previous:Edition
  for(const study of studies){
   if(getBudget()?.reason)break;
   const {hits,filings,design}=studyWindow(study,events,firms,now);
+  if(study.id==='japan'&&!hits.length)continue;
   const sources=[...hits.slice(0,8),...filings];
   if(new Set(sources.map(identity)).size<2)continue;
   const history=previous[study.id]||[];

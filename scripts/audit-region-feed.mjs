@@ -1,4 +1,6 @@
-// Read-only smoke check of published events. Never uses collector credentials.
+// Optional read-only smoke test against the deployed public APIs. No credentials.
+import assert from 'node:assert/strict';
+import {REGION_IDS} from '../lib/research/regions.mjs';
 const site='https://korea-brief-liuli.vercel.app';
 async function read(path){
  const res=await fetch(site+'/api/public/'+path,{signal:AbortSignal.timeout(60000)});
@@ -7,24 +9,25 @@ async function read(path){
  if(!data.success)throw Error('Public API unavailable');
  return data;
 }
-const [all,filtered]=await Promise.all([read('data'),read('feed?mode=stream&region=east-asia&browse=1')]);
-const rows=all.items;
-const east=rows.filter(x=>x.regions.includes('east-asia'));
-const brazil=r=>/巴西|圣保罗|里约热内卢|bra[sz]il|são paulo|rio de janeiro|브라질/i.test(r.title+' '+r.terms);
-const short=r=>[r.id,r.regions.join(','),r.title.slice(0,88)].join(' ');
-const regional=filtered.browse_items||[];
-const multi=rows.filter(x=>x.regions.length>1);
-console.log('COUNTS',rows.length,east.length,regional.length,multi.length);
-for(const r of rows.filter(brazil).slice(0,24))console.log('BRAZIL',short(r));
-for(const r of east.filter(r=>r.regions.length>1).slice(0,32))console.log('MULTI',short(r));
-for(const r of east.filter(r=>r.regions.length===1&&!/韩|朝鲜|日本|中国|华|港|香港|东京|日元|台湾|蒙古|首尔|北京|中日|日韩|中美|台北|中方|上海|三星/i.test(r.title)).slice(0,30))console.log('CHECK',short(r));
-if(regional.some(r=>!r.regions.includes('east-asia')))throw Error('East Asia response leaked an unrelated region');
-
-const {eventRegions,REGION_IDS}=await import('../lib/research/regions.mjs');
-const fresh=rows.map(r=>({...r,regions:eventRegions(r.original,r.title)}));
-const totals=list=>REGION_IDS.map(id=>id+':'+list.filter(x=>x.regions.includes(id)).length).join(' ');
-console.log('PROJECT',totals(fresh));
-for(const r of fresh.filter(x=>x.regions.length>1))console.log('OVERLAP',short(r));
-for(const r of fresh.filter(x=>!x.regions.length))console.log('NO_HEADLINE',short(r));
-for(const r of fresh.filter(brazil))console.log('BRAZIL_AFTER',short(r));
-for(const r of fresh.filter(x=>x.regions.includes('east-asia')))console.log('EAST_AFTER',short(r));
+const rows=(await read('data')).items;
+assert.ok(rows.length,'No published events to verify');
+console.log('COUNTS',rows.length,'events;',rows.filter(x=>x.regions.length>1).length,'in multiple regions');
+for(const x of rows){
+ assert.ok(x.regions.every(id=>REGION_IDS.includes(id)));
+ assert.equal(new Set(x.regions).size,x.regions.length);
+}
+const ids=list=>list.map(r=>String(r.id)).sort();
+for(const region of [...REGION_IDS,'other']){
+ const expected=rows.filter(x=>region==='other'?!x.regions.length:x.regions.includes(region));
+ const feed=await read('feed?mode=stream&browse=1&region='+region);
+ const actual=feed.browse_items;
+ console.log('REGION',region,actual.length,'expected',expected.length);
+ assert.equal(feed.total,expected.length);
+ assert.deepEqual(ids(actual),ids(expected),'Different event lists for '+region);
+ if(region!=='other')assert.equal(feed.regions.find(r=>r.id===region)?.count,expected.length);
+}
+console.log('PASS regional feed IDs, counts and dashboard agree');
+// Print public headlines for spot checks of cross-border and local stories.
+for(const r of rows.filter(r=>/巴西|圣保罗|里约热内卢|bra[sz]il|são paulo|rio de janeiro|브라질/i.test(r.title+' '+r.original))){
+ console.log('BRAZIL',r.id,r.regions.join(','),r.title.slice(0,85));
+}

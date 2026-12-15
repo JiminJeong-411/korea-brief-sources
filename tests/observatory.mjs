@@ -48,3 +48,17 @@ assert.equal(data.items[0].articles,2);
 assert.deepEqual(data.items[0].mentions,['hybe']);
 assert.equal(data.items[0].titleEn,'New partnership for HYBE');
 console.log('PASS real public projection: bounded cutoff, de-duplication, attribution, bilingual fields');
+
+const {japanSales,change,japanStudy}=await import('../lib/research/japan.ts');
+for(const row of japanSales){
+ const sm=benchmarks.find(b=>b.company==='SM'&&b.year===row.year);
+ assert.equal(row.total/1e6,sm.sales);
+ assert.equal(japanStudy.refs[8][1],sm.url);
+}
+assert.ok(change.japan>0&&change.points<0&&change.total>change.japan);
+for(const lang of [0,1]){
+ const body=japanStudy.sections.map(x=>x[2+lang]).join('\n');
+ const refs=[...body.matchAll(/\[(\d+)\]/g)].map(m=>Number(m[1]));
+ assert.deepEqual([...new Set(refs)].sort((a,b)=>a-b),japanStudy.refs.map((_,n)=>n+1));
+}
+console.log('PASS bilingual citations and SM annual sales reconciled to dashboard');
