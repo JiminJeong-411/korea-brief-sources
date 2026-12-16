@@ -49,16 +49,32 @@ assert.deepEqual(data.items[0].mentions,['hybe']);
 assert.equal(data.items[0].titleEn,'New partnership for HYBE');
 console.log('PASS real public projection: bounded cutoff, de-duplication, attribution, bilingual fields');
 
-const {japanSales,change,japanStudy}=await import('../lib/research/japan.ts');
-for(const row of japanSales){
- const sm=benchmarks.find(b=>b.company==='SM'&&b.year===row.year);
- assert.equal(row.total/1e6,sm.sales);
- assert.equal(japanStudy.refs[8][1],sm.url);
+const {japanStudy}=await import('../lib/research/japan.ts');
+const {smRows,groups,figures,sheets,totalMix,tour,lags,japanMarkdown}=await import('../lib/research/japan-data.ts');
+for(const row of groups.filter(r=>r.year>=2023)){
+ const b=benchmarks.find(b=>b.company===row.firm&&b.year===row.year);
+ assert.equal(row.sales/(row.firm==='HYBE'?1000:1e6),b.sales);
+ assert.equal(row.foreign,b.share);
+ assert.equal(row.margin,b.margin);
 }
-assert.ok(change.japan>0&&change.points<0&&change.total>change.japan);
+assert.equal(groups.find(g=>g.firm==='HYBE'&&g.year===2021).foreign,null);
+assert.ok(groups.every(g=>g.firm==='SM'||g.japan===null));
+assert.equal(totalMix,398753);
+assert.deepEqual(lags,[124,155,93,136,94,48]);
+const retained=tour.filter(r=>!r.cancelled);
+assert.deepEqual([new Set(retained.map(r=>r.place)).size,retained.length,retained.reduce((sum,r)=>sum+r.slots,0)],[9,17,24]);
+const [a,b]=smRows.slice(-2);
+assert.ok(b.japan>a.japan&&b.share<a.share&&b.foreignShare<a.foreignShare);
+assert.equal((100*(b.japan-a.japan)/(b.sales-a.sales)).toFixed(1),'8.1');
+for(const sheet of sheets)assert.ok(sheet.rows.every(row=>row.length===sheet.fields.length));
 for(const lang of [0,1]){
  const body=japanStudy.sections.map(x=>x[2+lang]).join('\n');
  const refs=[...body.matchAll(/\[(\d+)\]/g)].map(m=>Number(m[1]));
  assert.deepEqual([...new Set(refs)].sort((a,b)=>a-b),japanStudy.refs.map((_,n)=>n+1));
+ const md=japanMarkdown(!!lang);
+ for(const c of figures(!!lang)){
+  assert.ok(md.includes(c.title)&&md.includes(c.note));
+  assert.ok(c.bars.every(row=>row.length===Math.max(1,c.legend.length)+1&&row.slice(1).every(n=>n===null||Number.isFinite(n))));
+ }
 }
-console.log('PASS bilingual citations and SM annual sales reconciled to dashboard');
+console.log('PASS paper citations, figure exports, calendar, units and geographic coverage');
